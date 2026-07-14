@@ -65,7 +65,7 @@ Vite bundles everything — HTML, CSS, JS, and all assets — into a **single se
 
 - **Linux** — run `bash linux-build.sh` (produces an app folder and `.AppImage` if `appimagetool` is on your PATH)
 
-to rin the app in Linux use this
+to run the app in Linux use this
 ```bash
 chmod +x TheAmberBook   # first time only
 ./TheAmberBook
