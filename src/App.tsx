@@ -1,0 +1,308 @@
+import { useEffect, useMemo, useState } from "react";
+import { DRINKS } from "./data/drinks";
+import type { Category, Drink, Strength } from "./types";
+import { useLocalStorage } from "./hooks/useLocalStorage";
+import DrinkCard from "./components/DrinkCard";
+import DrinkModal from "./components/DrinkModal";
+import AddDrinkModal from "./components/AddDrinkModal";
+import GlassIcon from "./components/GlassIcon";
+
+const CATEGORIES: (Category | "All")[] = [
+  "All",
+  "Whiskey",
+  "Gin",
+  "Rum",
+  "Tequila",
+  "Vodka",
+  "Brandy",
+  "Bubbly",
+  "Mocktail",
+];
+
+const STRENGTHS: (Strength | "All")[] = ["All", "Non-Alcoholic", "Light", "Medium", "Strong"];
+
+export default function App() {
+  const [theme, setTheme] = useLocalStorage<"dark" | "light">("amber-book-theme", "dark");
+  const [favorites, setFavorites] = useLocalStorage<string[]>("amber-book-favorites", []);
+  const [customDrinks, setCustomDrinks] = useLocalStorage<Drink[]>("amber-book-custom-drinks", []);
+
+  // Sync theme to <html> so body CSS variables (background, etc.) update correctly
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+  }, [theme]);
+
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState<Category | "All">("All");
+  const [strength, setStrength] = useState<Strength | "All">("All");
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+  const [activeDrink, setActiveDrink] = useState<Drink | null>(null);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [editDrink, setEditDrink] = useState<Drink | null>(null);
+  const [surpriseId, setSurpriseId] = useState<string | null>(null);
+
+  const allDrinks = useMemo(() => [...customDrinks, ...DRINKS], [customDrinks]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allDrinks.filter((d) => {
+      if (category !== "All" && d.category !== category) return false;
+      if (strength !== "All" && d.strength !== strength) return false;
+      if (showFavoritesOnly && !favorites.includes(d.id)) return false;
+      if (q) {
+        const haystack = [d.name, ...d.tags, ...d.ingredients.map((i) => i.item)].join(" ").toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [allDrinks, category, strength, showFavoritesOnly, favorites, search]);
+
+  const toggleFavorite = (id: string) => {
+    setFavorites((prev) => (prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id]));
+  };
+
+  const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
+
+  const handleSurprise = () => {
+    const pool = filtered.length > 0 ? filtered : allDrinks;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    setSurpriseId(pick.id);
+    setActiveDrink(pick);
+    setTimeout(() => setSurpriseId(null), 800);
+  };
+
+  const handleSaveDrink = (drink: Drink) => {
+    setCustomDrinks((prev) => [drink, ...prev]);
+    setShowAddModal(false);
+    setActiveDrink(drink);
+  };
+
+  const handleDeleteDrink = (id: string) => {
+    setCustomDrinks((prev) => prev.filter((d) => d.id !== id));
+    setFavorites((prev) => prev.filter((f) => f !== id));
+  };
+
+  const handleEditDrink = (drink: Drink) => {
+    setEditDrink(drink);
+    setActiveDrink(null);
+  };
+
+  const handleSaveEdit = (updated: Drink) => {
+    setCustomDrinks((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+    setEditDrink(null);
+    setActiveDrink(updated);
+  };
+
+  const resetFilters = () => {
+    setSearch("");
+    setCategory("All");
+    setStrength("All");
+    setShowFavoritesOnly(false);
+  };
+
+  return (
+    <div className="min-h-screen pb-20">
+      {/* Header */}
+      <header className="relative overflow-hidden border-b" style={{ borderColor: "var(--border)" }}>
+        <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-6">
+            <div className="flex items-center gap-4">
+              <div
+                className="flex h-14 w-14 items-center justify-center rounded-2xl"
+                style={{ background: "var(--accent-soft)", color: "var(--accent)", border: "1px solid var(--border-strong)" }}
+              >
+                <GlassIcon type="coupe" className="h-8 w-8" />
+              </div>
+              <div>
+                <h1 className="font-display text-3xl font-bold tracking-tight" style={{ color: "var(--text)" }}>
+                  The Amber Book
+                </h1>
+                <p className="text-sm" style={{ color: "var(--text-muted)" }}>
+                  A recipe book for the bar — classics, modern sips &amp; mocktails
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleSurprise}
+                className="flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold shadow transition-transform hover:scale-105 active:scale-95"
+                style={{ background: "var(--accent)", color: "var(--accent-contrast)" }}
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 4h4l6 8 6-8h0M4 20h4l6-8 6 8h0" />
+                </svg>
+                Surprise Me
+              </button>
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition-transform hover:scale-105 active:scale-95"
+                style={{ borderColor: "var(--border-strong)", color: "var(--text)", background: "var(--panel-2)" }}
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" d="M12 5v14M5 12h14" />
+                </svg>
+                Add Drink
+              </button>
+              <button
+                onClick={toggleTheme}
+                aria-label="Toggle theme"
+                className="flex h-11 w-11 items-center justify-center rounded-full border transition-transform hover:scale-105 active:scale-95"
+                style={{ borderColor: "var(--border-strong)", color: "var(--accent)", background: "var(--panel-2)" }}
+              >
+                {theme === "dark" ? (
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2}>
+                    <circle cx="12" cy="12" r="4" />
+                    <path strokeLinecap="round" d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+                  </svg>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Search */}
+          <div className="mt-6 flex items-center gap-3 rounded-2xl border px-4 py-3" style={{ borderColor: "var(--border)", background: "var(--panel)" }}>
+            <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="var(--text-faint)" strokeWidth={2}>
+              <circle cx="11" cy="11" r="7" />
+              <path strokeLinecap="round" d="M21 21l-4.3-4.3" />
+            </svg>
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by name, ingredient, or tag — e.g. 'lime' or 'smoky'..."
+              className="w-full bg-transparent text-sm outline-none"
+              style={{ color: "var(--text)" }}
+            />
+            {search && (
+              <button onClick={() => setSearch("")} style={{ color: "var(--text-faint)" }}>
+                ✕
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Filters */}
+      <div className="mx-auto max-w-7xl px-5 pt-6 sm:px-8">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1 text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--text-faint)" }}>
+              Spirit:
+            </span>
+            {CATEGORIES.map((c) => (
+              <button
+                key={c}
+                onClick={() => setCategory(c)}
+                className="rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors"
+                style={
+                  category === c
+                    ? { background: "var(--accent)", borderColor: "var(--accent)", color: "var(--accent-contrast)" }
+                    : { background: "transparent", borderColor: "var(--border)", color: "var(--text-muted)" }
+                }
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1 text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--text-faint)" }}>
+              Strength:
+            </span>
+            {STRENGTHS.map((s) => (
+              <button
+                key={s}
+                onClick={() => setStrength(s)}
+                className="rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors"
+                style={
+                  strength === s
+                    ? { background: "var(--accent)", borderColor: "var(--accent)", color: "var(--accent-contrast)" }
+                    : { background: "transparent", borderColor: "var(--border)", color: "var(--text-muted)" }
+                }
+              >
+                {s}
+              </button>
+            ))}
+            <button
+              onClick={() => setShowFavoritesOnly((v) => !v)}
+              className="ml-1 flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors"
+              style={
+                showFavoritesOnly
+                  ? { background: "var(--accent)", borderColor: "var(--accent)", color: "var(--accent-contrast)" }
+                  : { background: "transparent", borderColor: "var(--border)", color: "var(--text-muted)" }
+              }
+            >
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" stroke="none">
+                <path d="M12 21s-7.5-4.6-10.2-9.2C.3 8.7 1.7 5 5.2 4.2c2-.4 4 .5 5.1 2.2 1-1.7 3.1-2.6 5.1-2.2 3.5.8 4.9 4.5 3.4 7.6C19.5 16.4 12 21 12 21z" />
+              </svg>
+              Favorites ({favorites.length})
+            </button>
+            {(search || category !== "All" || strength !== "All" || showFavoritesOnly) && (
+              <button onClick={resetFilters} className="ml-1 text-xs underline" style={{ color: "var(--text-faint)" }}>
+                Clear filters
+              </button>
+            )}
+          </div>
+        </div>
+
+        <p className="mt-4 text-xs" style={{ color: "var(--text-faint)" }}>
+          {filtered.length} {filtered.length === 1 ? "recipe" : "recipes"} found
+        </p>
+      </div>
+
+      {/* Grid */}
+      <main className="mx-auto max-w-7xl px-5 pt-4 sm:px-8">
+        {filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed py-20 text-center" style={{ borderColor: "var(--border)" }}>
+            <GlassIcon type="martini" className="h-12 w-12" />
+            <p style={{ color: "var(--text-muted)" }}>No drinks match your search. Try another spirit, tag, or ingredient.</p>
+            <button onClick={resetFilters} className="rounded-full px-4 py-2 text-sm font-semibold" style={{ background: "var(--accent)", color: "var(--accent-contrast)" }}>
+              Clear filters
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {filtered.map((drink, idx) => (
+              <DrinkCard
+                key={drink.id}
+                drink={drink}
+                isFavorite={favorites.includes(drink.id)}
+                onToggleFavorite={toggleFavorite}
+                onOpen={setActiveDrink}
+                style={{
+                  animationDelay: `${Math.min(idx * 35, 400)}ms`,
+                  outline: surpriseId === drink.id ? "2px solid var(--accent)" : "none",
+                }}
+              />
+            ))}
+          </div>
+        )}
+      </main>
+
+      <footer className="mx-auto mt-16 max-w-7xl px-5 text-center text-xs sm:px-8" style={{ color: "var(--text-faint)" }}>
+        Crafted for late nights behind the bar 🥃 — {allDrinks.length} recipes and counting. Please drink responsibly.
+      </footer>
+
+      <DrinkModal
+        drink={activeDrink}
+        isFavorite={activeDrink ? favorites.includes(activeDrink.id) : false}
+        onToggleFavorite={toggleFavorite}
+        onClose={() => setActiveDrink(null)}
+        onEdit={handleEditDrink}
+        onDelete={handleDeleteDrink}
+      />
+
+      {showAddModal && <AddDrinkModal onClose={() => setShowAddModal(false)} onSave={handleSaveDrink} />}
+
+      {editDrink && (
+        <AddDrinkModal
+          onClose={() => setEditDrink(null)}
+          onSave={handleSaveEdit}
+          editDrink={editDrink}
+        />
+      )}
+    </div>
+  );
+}

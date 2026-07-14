@@ -1,0 +1,320 @@
+import { useEffect, useState } from "react";
+import type { Drink } from "../types";
+import GlassIcon from "./GlassIcon";
+
+interface DrinkModalProps {
+  drink: Drink | null;
+  isFavorite: boolean;
+  onToggleFavorite: (id: string) => void;
+  onClose: () => void;
+  onEdit?: (drink: Drink) => void;
+  onDelete?: (id: string) => void;
+}
+
+const difficultyColor: Record<string, string> = {
+  Easy: "#7fae7a",
+  Intermediate: "#d1892f",
+  Advanced: "#c1553b",
+};
+
+function scaleAmount(amount: string, multiplier: number): string {
+  if (multiplier === 1) return amount;
+  // Match leading number (int or fraction like 3/4 or decimal)
+  const match = amount.match(/^(\d+\/\d+|\d*\.?\d+)/);
+  if (!match) return amount;
+  const raw = match[1];
+  let num: number;
+  if (raw.includes("/")) {
+    const [n, d] = raw.split("/").map(Number);
+    num = n / d;
+  } else {
+    num = parseFloat(raw);
+  }
+  const scaled = num * multiplier;
+  // Format nicely
+  const nice =
+    scaled % 1 === 0
+      ? scaled.toString()
+      : scaled.toFixed(2).replace(/\.?0+$/, "");
+  return amount.replace(match[1], nice);
+}
+
+export default function DrinkModal({
+  drink,
+  isFavorite,
+  onToggleFavorite,
+  onClose,
+  onEdit,
+  onDelete,
+}: DrinkModalProps) {
+  const [servings, setServings] = useState(1);
+  const [copied, setCopied] = useState(false);
+  const [shared, setShared] = useState(false);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    addEventListener("keydown", handler);
+    document.body.style.overflow = drink ? "hidden" : "";
+    return () => {
+      removeEventListener("keydown", handler);
+      document.body.style.overflow = "";
+    };
+  }, [drink, onClose]);
+
+  // Reset servings when drink changes
+  useEffect(() => { setServings(1); }, [drink?.id]);
+
+  if (!drink) return null;
+
+  const handleCopyIngredients = () => {
+    const lines = drink.ingredients.map(
+      (ing) => `${scaleAmount(ing.amount, servings)}  ${ing.item}`
+    );
+    if (drink.garnish) lines.push(`Garnish: ${drink.garnish}`);
+    navigator.clipboard.writeText(`${drink.name}\n\n${lines.join("\n")}`).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
+  const handleShare = () => {
+    const text = `🍹 ${drink.name}\n\nIngredients:\n${drink.ingredients
+      .map((i) => `• ${scaleAmount(i.amount, servings)} ${i.item}`)
+      .join("\n")}\n\nMethod:\n${drink.method
+      .map((s, i) => `${i + 1}. ${s}`)
+      .join("\n")}`;
+
+    if (navigator.share) {
+      navigator.share({ title: drink.name, text }).catch(() => {});
+    } else {
+      navigator.clipboard.writeText(text).then(() => {
+        setShared(true);
+        setTimeout(() => setShared(false), 2000);
+      });
+    }
+  };
+
+  const handleDelete = () => {
+    if (window.confirm(`Delete "${drink.name}"? This can't be undone.`)) {
+      onDelete?.(drink.id);
+      onClose();
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ background: "rgba(10, 8, 5, 0.72)", backdropFilter: "blur(3px)" }}
+      onClick={onClose}
+    >
+      <div
+        className="animate-pop-in bar-scrollbar relative max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-3xl border p-0"
+        style={{
+          background: "linear-gradient(165deg, var(--panel), var(--panel-2))",
+          borderColor: "var(--border-strong)",
+          boxShadow: "0 30px 60px -20px rgba(0,0,0,0.6)",
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-start justify-between gap-4 border-b p-6" style={{ borderColor: "var(--border)" }}>
+          <div className="flex items-center gap-4">
+            <div
+              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl"
+              style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
+            >
+              <GlassIcon type={drink.glass} className="h-10 w-10" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-widest" style={{ color: "var(--accent)" }}>
+                <span>{drink.category} · {drink.strength}</span>
+                <span
+                  className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                  style={{
+                    color: difficultyColor[drink.difficulty],
+                    border: `1px solid ${difficultyColor[drink.difficulty]}55`,
+                  }}
+                >
+                  {drink.difficulty}
+                </span>
+              </div>
+              <h2 className="font-display text-2xl font-bold" style={{ color: "var(--text)" }}>
+                {drink.name}
+              </h2>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              onClick={() => onToggleFavorite(drink.id)}
+              className="flex h-10 w-10 items-center justify-center rounded-full transition-transform hover:scale-110"
+              style={{ color: isFavorite ? "var(--accent)" : "var(--text-faint)", background: "var(--panel-3)" }}
+              aria-label="Toggle favorite"
+            >
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill={isFavorite ? "currentColor" : "none"} stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 21s-7.5-4.6-10.2-9.2C.3 8.7 1.7 5 5.2 4.2c2-.4 4 .5 5.1 2.2 1-1.7 3.1-2.6 5.1-2.2 3.5.8 4.9 4.5 3.4 7.6C19.5 16.4 12 21 12 21z" />
+              </svg>
+            </button>
+            <button
+              onClick={onClose}
+              className="flex h-10 w-10 items-center justify-center rounded-full transition-transform hover:scale-110"
+              style={{ background: "var(--panel-3)", color: "var(--text-muted)" }}
+              aria-label="Close"
+            >
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        {/* Serving multiplier */}
+        <div className="flex items-center gap-4 border-b px-6 py-3" style={{ borderColor: "var(--border)" }}>
+          <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--text-faint)" }}>
+            Servings
+          </span>
+          <div className="flex items-center gap-2">
+            {[1, 2, 4, 8].map((n) => (
+              <button
+                key={n}
+                onClick={() => setServings(n)}
+                className="h-8 w-8 rounded-full text-xs font-bold transition-colors"
+                style={
+                  servings === n
+                    ? { background: "var(--accent)", color: "var(--accent-contrast)" }
+                    : { background: "var(--panel-3)", color: "var(--text-muted)" }
+                }
+              >
+                ×{n}
+              </button>
+            ))}
+          </div>
+          {servings > 1 && (
+            <span className="text-xs" style={{ color: "var(--text-faint)" }}>
+              Scaled for {servings} drinks
+            </span>
+          )}
+        </div>
+
+        {/* Body */}
+        <div className="grid gap-6 p-6 sm:grid-cols-2">
+          <div>
+            <h3 className="mb-3 text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--accent)" }}>
+              Ingredients
+            </h3>
+            <ul className="space-y-2">
+              {drink.ingredients.map((ing, i) => (
+                <li key={i} className="flex justify-between gap-3 border-b border-dashed pb-2 text-sm" style={{ borderColor: "var(--border)" }}>
+                  <span style={{ color: "var(--text)" }}>{ing.item}</span>
+                  <span className="shrink-0 font-semibold tabular-nums" style={{ color: "var(--text-muted)" }}>
+                    {scaleAmount(ing.amount, servings)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {drink.garnish && (
+              <p className="mt-4 text-sm">
+                <span className="font-semibold" style={{ color: "var(--accent)" }}>Garnish: </span>
+                <span style={{ color: "var(--text-muted)" }}>{drink.garnish}</span>
+              </p>
+            )}
+          </div>
+
+          <div>
+            <h3 className="mb-3 text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--accent)" }}>
+              Method
+            </h3>
+            <ol className="space-y-3">
+              {drink.method.map((step, i) => (
+                <li key={i} className="flex gap-3 text-sm" style={{ color: "var(--text-muted)" }}>
+                  <span
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                    style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
+                  >
+                    {i + 1}
+                  </span>
+                  <span className="pt-0.5">{step}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+
+        {/* Footer: tags + actions */}
+        <div className="border-t p-6 pt-4" style={{ borderColor: "var(--border)" }}>
+          <div className="flex flex-wrap gap-2">
+            {drink.tags.map((tag) => (
+              <span key={tag} className="rounded-full px-3 py-1 text-xs" style={{ background: "var(--panel-3)", color: "var(--text-faint)" }}>
+                #{tag}
+              </span>
+            ))}
+            {drink.custom && (
+              <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
+                ✎ Your recipe
+              </span>
+            )}
+          </div>
+
+          {/* Action buttons */}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <button
+              onClick={handleCopyIngredients}
+              className="flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors"
+              style={{ borderColor: "var(--border-strong)", color: copied ? "var(--accent)" : "var(--text-muted)", background: "var(--panel-3)" }}
+            >
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2}>
+                {copied
+                  ? <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  : <><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>
+                }
+              </svg>
+              {copied ? "Copied!" : "Copy ingredients"}
+            </button>
+
+            <button
+              onClick={handleShare}
+              className="flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors"
+              style={{ borderColor: "var(--border-strong)", color: shared ? "var(--accent)" : "var(--text-muted)", background: "var(--panel-3)" }}
+            >
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2}>
+                {shared
+                  ? <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  : <path strokeLinecap="round" strokeLinejoin="round" d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13" />
+                }
+              </svg>
+              {shared ? "Copied!" : "Share recipe"}
+            </button>
+
+            {drink.custom && onEdit && (
+              <button
+                onClick={() => onEdit(drink)}
+                className="flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors"
+                style={{ borderColor: "var(--border-strong)", color: "var(--text-muted)", background: "var(--panel-3)" }}
+              >
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                </svg>
+                Edit
+              </button>
+            )}
+
+            {drink.custom && onDelete && (
+              <button
+                onClick={handleDelete}
+                className="flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors"
+                style={{ borderColor: "#c1553b44", color: "var(--danger)", background: "rgba(193,85,59,0.08)" }}
+              >
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <polyline points="3 6 5 6 21 6" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                </svg>
+                Delete
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

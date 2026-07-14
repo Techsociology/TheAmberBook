@@ -1,0 +1,10 @@
+{
+  "name": "the-amber-book",
+  "productName": "The Amber Book",
+  "version": "1.0.0",
+  "description": "A dark wood & amber themed cocktail recipe book for the bar.",
+  "main": "main.js",
+  "author": "The Amber Book",
+  "license": "MIT",
+  "private": true
+}
