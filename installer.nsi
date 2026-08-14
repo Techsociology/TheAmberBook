@@ -19,15 +19,21 @@
 !include "MUI2.nsh"
 
 ; ---- Basic app info ----
-Name "The Amber Book"
-OutFile "TheAmberBook-Setup.exe"
-InstallDir "$PROGRAMFILES64\The Amber Book"
-InstallDirRegKey HKCU "Software\TheAmberBook" "Install_Dir"
-RequestExecutionLevel admin
+; VERSION is passed in by the CI workflow via /DVERSION=x.y.z
+; When compiling locally without /DVERSION, fall back to "0.0.0"
+!ifndef VERSION
+  !define VERSION "0.0.0"
+!endif
 
 !define APP_NAME "The Amber Book"
 !define APP_EXE "TheAmberBook.exe"
 !define SOURCE_DIR "release\TheAmberBook-win32-x64"
+
+Name "${APP_NAME} ${VERSION}"
+OutFile "TheAmberBook_Setup_${VERSION}.exe"
+InstallDir "$PROGRAMFILES64\The Amber Book"
+InstallDirRegKey HKCU "Software\TheAmberBook" "Install_Dir"
+RequestExecutionLevel admin
 
 ; ---- UI ----
 !define MUI_ABORTWARNING
@@ -59,6 +65,8 @@ Section "Install"
   WriteRegStr HKCU "Software\TheAmberBook" "Install_Dir" "$INSTDIR"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\TheAmberBook" \
                    "DisplayName" "${APP_NAME}"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\TheAmberBook" \
+                   "DisplayVersion" "${VERSION}"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\TheAmberBook" \
                    "UninstallString" "$\"$INSTDIR\Uninstall.exe$\""
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\TheAmberBook" \
