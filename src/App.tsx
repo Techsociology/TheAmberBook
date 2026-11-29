@@ -6,20 +6,10 @@ import DrinkCard from "./components/DrinkCard";
 import DrinkModal from "./components/DrinkModal";
 import AddDrinkModal from "./components/AddDrinkModal";
 import GlassIcon from "./components/GlassIcon";
+import { CATEGORIES, STRENGTHS } from "./constants";
 
-const CATEGORIES: (Category | "All")[] = [
-  "All",
-  "Whiskey",
-  "Gin",
-  "Rum",
-  "Tequila",
-  "Vodka",
-  "Brandy",
-  "Bubbly",
-  "Mocktail",
-];
-
-const STRENGTHS: (Strength | "All")[] = ["All", "Non-Alcoholic", "Light", "Medium", "Strong"];
+const CATEGORY_FILTERS: (Category | "All")[] = ["All", ...CATEGORIES];
+const STRENGTH_FILTERS: (Strength | "All")[] = ["All", ...STRENGTHS];
 
 export default function App() {
   const [theme, setTheme] = useLocalStorage<"dark" | "light">("amber-book-theme", "dark");
@@ -192,7 +182,7 @@ export default function App() {
             <span className="mr-1 text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--text-faint)" }}>
               Spirit:
             </span>
-            {CATEGORIES.map((c) => (
+            {CATEGORY_FILTERS.map((c) => (
               <button
                 key={c}
                 onClick={() => setCategory(c)}
@@ -211,7 +201,7 @@ export default function App() {
             <span className="mr-1 text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--text-faint)" }}>
               Strength:
             </span>
-            {STRENGTHS.map((s) => (
+            {STRENGTH_FILTERS.map((s) => (
               <button
                 key={s}
                 onClick={() => setStrength(s)}

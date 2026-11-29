@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { Drink } from "../types";
 import GlassIcon from "./GlassIcon";
+import { DIFFICULTY_COLOR } from "../constants";
 
 interface DrinkCardProps {
   drink: Drink;
@@ -15,12 +16,6 @@ const strengthColor: Record<string, string> = {
   Light: "#c9b06a",
   Medium: "#d1892f",
   Strong: "#c1553b",
-};
-
-const difficultyColor: Record<string, string> = {
-  Easy: "#7fae7a",
-  Intermediate: "#d1892f",
-  Advanced: "#c1553b",
 };
 
 export default function DrinkCard({ drink, isFavorite, onToggleFavorite, onOpen, style }: DrinkCardProps) {
@@ -72,7 +67,7 @@ export default function DrinkCard({ drink, isFavorite, onToggleFavorite, onOpen,
           </span>
           <span
             className="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
-            style={{ color: difficultyColor[drink.difficulty], border: `1px solid ${difficultyColor[drink.difficulty]}55` }}
+            style={{ color: DIFFICULTY_COLOR[drink.difficulty], border: `1px solid ${DIFFICULTY_COLOR[drink.difficulty]}55` }}
           >
             {drink.difficulty}
           </span>

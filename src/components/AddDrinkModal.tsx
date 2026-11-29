@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import type { Category, Difficulty, Drink, GlassType, Ingredient, Strength } from "../types";
 import GlassIcon from "./GlassIcon";
+import { CATEGORIES, STRENGTHS, DIFFICULTY_COLOR } from "../constants";
 
 interface AddDrinkModalProps {
   onClose: () => void;
@@ -9,16 +10,8 @@ interface AddDrinkModalProps {
   editDrink?: Drink; // when set, we're editing an existing drink
 }
 
-const CATEGORIES: Category[] = ["Whiskey", "Gin", "Rum", "Tequila", "Vodka", "Brandy", "Bubbly", "Mocktail"];
-const STRENGTHS: Strength[] = ["Non-Alcoholic", "Light", "Medium", "Strong"];
 const DIFFICULTIES: Difficulty[] = ["Easy", "Intermediate", "Advanced"];
 const GLASSES: GlassType[] = ["coupe", "rocks", "highball", "martini", "mule", "flute", "hurricane", "collins", "mug", "margarita", "wine"];
-
-const difficultyColor: Record<Difficulty, string> = {
-  Easy: "#7fae7a",
-  Intermediate: "#d1892f",
-  Advanced: "#c1553b",
-};
 
 const inputStyle: CSSProperties = {
   background: "var(--bg-soft)",
@@ -141,7 +134,7 @@ export default function AddDrinkModal({ onClose, onSave, editDrink }: AddDrinkMo
                   className="flex-1 rounded-lg border py-2 text-sm font-semibold transition-colors"
                   style={
                     difficulty === d
-                      ? { borderColor: difficultyColor[d], background: `${difficultyColor[d]}22`, color: difficultyColor[d] }
+                      ? { borderColor: DIFFICULTY_COLOR[d], background: `${DIFFICULTY_COLOR[d]}22`, color: DIFFICULTY_COLOR[d] }
                       : { borderColor: "var(--border)", background: "transparent", color: "var(--text-faint)" }
                   }
                 >

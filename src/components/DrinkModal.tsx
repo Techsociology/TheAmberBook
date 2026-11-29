@@ -1,21 +1,16 @@
 import { useEffect, useState } from "react";
 import type { Drink } from "../types";
 import GlassIcon from "./GlassIcon";
+import { DIFFICULTY_COLOR } from "../constants";
 
 interface DrinkModalProps {
   drink: Drink | null;
   isFavorite: boolean;
   onToggleFavorite: (id: string) => void;
   onClose: () => void;
-  onEdit?: (drink: Drink) => void;
-  onDelete?: (id: string) => void;
+  onEdit: (drink: Drink) => void;
+  onDelete: (id: string) => void;
 }
-
-const difficultyColor: Record<string, string> = {
-  Easy: "#7fae7a",
-  Intermediate: "#d1892f",
-  Advanced: "#c1553b",
-};
 
 function scaleAmount(amount: string, multiplier: number): string {
   if (multiplier === 1) return amount;
@@ -96,7 +91,7 @@ export default function DrinkModal({
 
   const handleDelete = () => {
     if (window.confirm(`Delete "${drink.name}"? This can't be undone.`)) {
-      onDelete?.(drink.id);
+      onDelete(drink.id);
       onClose();
     }
   };
@@ -131,8 +126,8 @@ export default function DrinkModal({
                 <span
                   className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
                   style={{
-                    color: difficultyColor[drink.difficulty],
-                    border: `1px solid ${difficultyColor[drink.difficulty]}55`,
+                    color: DIFFICULTY_COLOR[drink.difficulty],
+                    border: `1px solid ${DIFFICULTY_COLOR[drink.difficulty]}55`,
                   }}
                 >
                   {drink.difficulty}
@@ -284,7 +279,7 @@ export default function DrinkModal({
               {shared ? "Copied!" : "Share recipe"}
             </button>
 
-            {drink.custom && onEdit && (
+            {drink.custom && (
               <button
                 onClick={() => onEdit(drink)}
                 className="flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors"
@@ -298,7 +293,7 @@ export default function DrinkModal({
               </button>
             )}
 
-            {drink.custom && onDelete && (
+            {drink.custom && (
               <button
                 onClick={handleDelete}
                 className="flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors"

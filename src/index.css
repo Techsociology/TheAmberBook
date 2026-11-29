@@ -14,7 +14,6 @@ html[data-theme="dark"],
   --text-muted: #b6a98f;
   --text-faint: #8a7c64;
   --accent: #d1892f;
-  --accent-strong: #e9a44a;
   --accent-soft: rgba(209, 137, 47, 0.14);
   --accent-contrast: #1a1611;
   --shadow: rgba(0, 0, 0, 0.55);
@@ -37,7 +36,6 @@ html[data-theme="light"],
   --text-muted: #6e5c40;
   --text-faint: #92815f;
   --accent: #b06a1e;
-  --accent-strong: #96591a;
   --accent-soft: rgba(176, 106, 30, 0.14);
   --accent-contrast: #fbf3e2;
   --shadow: rgba(120, 90, 40, 0.25);
@@ -97,7 +95,7 @@ body {
 }
 
 .font-display {
-  font-family: "Playfair Display", "Georgia", serif;
+  font-family: "Georgia", serif;
 }
 
 @keyframes fade-in {
@@ -119,15 +117,6 @@ body {
   to {
     opacity: 1;
     transform: scale(1) translateY(0);
-  }
-}
-
-@keyframes shimmer {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
   }
 }
 

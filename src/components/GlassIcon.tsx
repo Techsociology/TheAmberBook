@@ -111,11 +111,5 @@ export default function GlassIcon({ type, className = "h-8 w-8" }: GlassIconProp
           <path d="M15 14c1-4 3-6 6-7" />
         </svg>
       );
-    default:
-      return (
-        <svg {...props}>
-          <rect x="10" y="14" width="28" height="24" rx="2" />
-        </svg>
-      );
   }
 }
