@@ -91,12 +91,14 @@ export default function App() {
   };
 
   const handleExport = () => {
-    if (customDrinks.length === 0) {
-      showNotice("You haven't added any recipes yet, so there's nothing to export.", true);
+    if (customDrinks.length === 0 && favorites.length === 0) {
+      showNotice("You haven't added any recipes or favorites yet, so there's nothing to export.", true);
       return;
     }
-    downloadBackup(customDrinks);
-    showNotice(`Exported ${customDrinks.length} ${customDrinks.length === 1 ? "recipe" : "recipes"}.`);
+    downloadBackup(customDrinks, favorites);
+    showNotice(
+      `Exported ${customDrinks.length} ${customDrinks.length === 1 ? "recipe" : "recipes"} and ${favorites.length} ${favorites.length === 1 ? "favorite" : "favorites"}.`,
+    );
   };
 
   const handleImportFile = async (file: File) => {
@@ -106,10 +108,17 @@ export default function App() {
       return;
     }
     if (result.added.length > 0) setCustomDrinks((prev) => [...result.added, ...prev]);
+
+    // Restore favorites that point at a drink we have (built-in or just imported) and aren't favorited yet.
+    const knownIds = new Set([...allDrinks.map((d) => d.id), ...result.added.map((d) => d.id)]);
+    const newFavorites = result.favorites.filter((id) => knownIds.has(id) && !favorites.includes(id));
+    if (newFavorites.length > 0) setFavorites((prev) => [...prev, ...newFavorites.filter((id) => !prev.includes(id))]);
+
     const parts = [`Imported ${result.added.length} ${result.added.length === 1 ? "recipe" : "recipes"}`];
+    if (newFavorites.length) parts.push(`${newFavorites.length} ${newFavorites.length === 1 ? "favorite" : "favorites"} restored`);
     if (result.duplicates) parts.push(`${result.duplicates} already in your book`);
     if (result.invalid) parts.push(`${result.invalid} skipped (invalid)`);
-    showNotice(parts.join(" · ") + ".", result.added.length === 0 && result.invalid > 0);
+    showNotice(parts.join(" · ") + ".", result.added.length === 0 && newFavorites.length === 0 && result.invalid > 0);
   };
 
   const resetFilters = () => {
@@ -165,8 +174,8 @@ export default function App() {
               </button>
               <button
                 onClick={handleExport}
-                aria-label="Export my recipes"
-                title="Export my added recipes to a file"
+                aria-label="Export my recipes and favorites"
+                title="Export my added recipes and favorites to a file"
                 className="flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition-transform hover:scale-105 active:scale-95"
                 style={{ borderColor: "var(--border-strong)", color: "var(--text)", background: "var(--panel-2)" }}
               >
@@ -178,7 +187,7 @@ export default function App() {
               <button
                 onClick={() => importInputRef.current?.click()}
                 aria-label="Import recipes"
-                title="Import recipes from a file"
+                title="Import recipes and favorites from a file"
                 className="flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition-transform hover:scale-105 active:scale-95"
                 style={{ borderColor: "var(--border-strong)", color: "var(--text)", background: "var(--panel-2)" }}
               >

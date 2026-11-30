@@ -2,24 +2,24 @@ import type { Drink } from "./types";
 import { CATEGORIES, DIFFICULTIES, GLASSES, STRENGTHS } from "./constants";
 
 const BACKUP_FORMAT = "amber-book-recipes";
-const BACKUP_VERSION = 1;
+const BACKUP_VERSION = 2; // v2 added "favorites"; v1 files (recipes only) still import fine
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 const isString = (v: unknown): v is string => typeof v === "string";
 const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every(isString);
 
-/** Builds the backup file contents (JSON text) for the user's own recipes. */
-export function createBackup(customDrinks: Drink[]): string {
+/** Builds the backup file contents (JSON text) for the user's own recipes and favorites. */
+export function createBackup(customDrinks: Drink[], favorites: string[]): string {
   return JSON.stringify(
-    { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), drinks: customDrinks },
+    { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), drinks: customDrinks, favorites },
     null,
     2,
   );
 }
 
 /** Triggers a browser/Electron download of the backup file. */
-export function downloadBackup(customDrinks: Drink[]) {
-  const blob = new Blob([createBackup(customDrinks)], { type: "application/json" });
+export function downloadBackup(customDrinks: Drink[], favorites: string[]) {
+  const blob = new Blob([createBackup(customDrinks, favorites)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -64,12 +64,13 @@ function toDrink(raw: unknown): Drink | null {
 }
 
 export type ImportResult =
-  | { ok: true; added: Drink[]; duplicates: number; invalid: number }
+  | { ok: true; added: Drink[]; duplicates: number; invalid: number; favorites: string[] }
   | { ok: false; error: string };
 
 /**
  * Reads a backup file. Drinks whose id already exists (in `existingIds`) are skipped, so an import
- * never overwrites anything; invalid entries are skipped and counted.
+ * never overwrites anything; invalid entries are skipped and counted. `favorites` is the raw list of
+ * favorite ids found in the file (the caller keeps only ids that exist and aren't favorited yet).
  */
 export async function readBackup(file: File, existingIds: Set<string>): Promise<ImportResult> {
   if (file.size > MAX_FILE_BYTES) return { ok: false, error: "That file is too large to be a recipe backup." };
@@ -84,6 +85,7 @@ export async function readBackup(file: File, existingIds: Set<string>): Promise<
   const list = Array.isArray(data) ? data : (data as { drinks?: unknown } | null)?.drinks;
   if (!Array.isArray(list)) return { ok: false, error: "That file doesn't look like an Amber Book recipe backup." };
 
+  const favorites = Array.isArray(data) ? [] : (data as { favorites?: unknown }).favorites;
   const seen = new Set(existingIds);
   const added: Drink[] = [];
   let duplicates = 0;
@@ -97,5 +99,5 @@ export async function readBackup(file: File, existingIds: Set<string>): Promise<
       added.push(drink);
     }
   }
-  return { ok: true, added, duplicates, invalid };
+  return { ok: true, added, duplicates, invalid, favorites: isStringArray(favorites) ? [...new Set(favorites)] : [] };
 }
