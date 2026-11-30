@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DRINKS } from "./data/drinks";
 import type { Category, Drink, Strength } from "./types";
 import { useLocalStorage } from "./hooks/useLocalStorage";
@@ -7,6 +7,7 @@ import DrinkModal from "./components/DrinkModal";
 import AddDrinkModal from "./components/AddDrinkModal";
 import GlassIcon from "./components/GlassIcon";
 import { CATEGORIES, STRENGTHS } from "./constants";
+import { downloadBackup, readBackup } from "./backup";
 
 const CATEGORY_FILTERS: (Category | "All")[] = ["All", ...CATEGORIES];
 const STRENGTH_FILTERS: (Strength | "All")[] = ["All", ...STRENGTHS];
@@ -29,6 +30,13 @@ export default function App() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [editDrink, setEditDrink] = useState<Drink | null>(null);
   const [surpriseId, setSurpriseId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
+
+  const showNotice = (text: string, error = false) => {
+    setNotice({ text, error });
+    setTimeout(() => setNotice(null), 5000);
+  };
 
   const allDrinks = useMemo(() => [...customDrinks, ...DRINKS], [customDrinks]);
 
@@ -82,6 +90,28 @@ export default function App() {
     setActiveDrink(updated);
   };
 
+  const handleExport = () => {
+    if (customDrinks.length === 0) {
+      showNotice("You haven't added any recipes yet, so there's nothing to export.", true);
+      return;
+    }
+    downloadBackup(customDrinks);
+    showNotice(`Exported ${customDrinks.length} ${customDrinks.length === 1 ? "recipe" : "recipes"}.`);
+  };
+
+  const handleImportFile = async (file: File) => {
+    const result = await readBackup(file, new Set(allDrinks.map((d) => d.id)));
+    if (!result.ok) {
+      showNotice(result.error, true);
+      return;
+    }
+    if (result.added.length > 0) setCustomDrinks((prev) => [...result.added, ...prev]);
+    const parts = [`Imported ${result.added.length} ${result.added.length === 1 ? "recipe" : "recipes"}`];
+    if (result.duplicates) parts.push(`${result.duplicates} already in your book`);
+    if (result.invalid) parts.push(`${result.invalid} skipped (invalid)`);
+    showNotice(parts.join(" · ") + ".", result.added.length === 0 && result.invalid > 0);
+  };
+
   const resetFilters = () => {
     setSearch("");
     setCategory("All");
@@ -133,6 +163,41 @@ export default function App() {
                 </svg>
                 Add Drink
               </button>
+              <button
+                onClick={handleExport}
+                aria-label="Export my recipes"
+                title="Export my added recipes to a file"
+                className="flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition-transform hover:scale-105 active:scale-95"
+                style={{ borderColor: "var(--border-strong)", color: "var(--text)", background: "var(--panel-2)" }}
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 15V4M7 9l5-5 5 5M5 20h14" />
+                </svg>
+                Export
+              </button>
+              <button
+                onClick={() => importInputRef.current?.click()}
+                aria-label="Import recipes"
+                title="Import recipes from a file"
+                className="flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition-transform hover:scale-105 active:scale-95"
+                style={{ borderColor: "var(--border-strong)", color: "var(--text)", background: "var(--panel-2)" }}
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+                </svg>
+                Import
+              </button>
+              <input
+                ref={importInputRef}
+                type="file"
+                accept=".json"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = ""; // allow re-importing the same file
+                  if (file) void handleImportFile(file);
+                }}
+              />
               <button
                 onClick={toggleTheme}
                 aria-label="Toggle theme"
@@ -292,6 +357,19 @@ export default function App() {
           onSave={handleSaveEdit}
           editDrink={editDrink}
         />
+      )}
+      {notice && (
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-full border px-5 py-3 text-sm font-semibold shadow-lg"
+          style={{
+            background: "var(--panel-2)",
+            borderColor: notice.error ? "var(--danger)" : "var(--border-strong)",
+            color: "var(--text)",
+          }}
+        >
+          {notice.text}
+        </div>
       )}
     </div>
   );

@@ -2,16 +2,13 @@ import { useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import type { Category, Difficulty, Drink, GlassType, Ingredient, Strength } from "../types";
 import GlassIcon from "./GlassIcon";
-import { CATEGORIES, STRENGTHS, DIFFICULTY_COLOR } from "../constants";
+import { CATEGORIES, STRENGTHS, DIFFICULTIES, GLASSES, DIFFICULTY_COLOR } from "../constants";
 
 interface AddDrinkModalProps {
   onClose: () => void;
   onSave: (drink: Drink) => void;
   editDrink?: Drink; // when set, we're editing an existing drink
 }
-
-const DIFFICULTIES: Difficulty[] = ["Easy", "Intermediate", "Advanced"];
-const GLASSES: GlassType[] = ["coupe", "rocks", "highball", "martini", "mule", "flute", "hurricane", "collins", "mug", "margarita", "wine"];
 
 const inputStyle: CSSProperties = {
   background: "var(--bg-soft)",

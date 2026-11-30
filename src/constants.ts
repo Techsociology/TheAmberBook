@@ -1,4 +1,4 @@
-import type { Category, Difficulty, Strength } from "./types";
+import type { Category, Difficulty, GlassType, Strength } from "./types";
 
 export const CATEGORIES: Category[] = ["Whiskey", "Gin", "Rum", "Tequila", "Vodka", "Brandy", "Bubbly", "Mocktail"];
 
@@ -9,3 +9,7 @@ export const DIFFICULTY_COLOR: Record<Difficulty, string> = {
   Intermediate: "#d1892f",
   Advanced: "#c1553b",
 };
+
+export const DIFFICULTIES: Difficulty[] = ["Easy", "Intermediate", "Advanced"];
+
+export const GLASSES: GlassType[] = ["coupe", "rocks", "highball", "martini", "mule", "flute", "hurricane", "collins", "mug", "margarita", "wine"];
