@@ -6,6 +6,7 @@ import { DIFFICULTY_COLOR } from "../constants";
 interface DrinkCardProps {
   drink: Drink;
   isFavorite: boolean;
+  hasNote: boolean;
   onToggleFavorite: (id: string) => void;
   onOpen: (drink: Drink) => void;
   style?: CSSProperties;
@@ -18,7 +19,7 @@ const strengthColor: Record<string, string> = {
   Strong: "#c1553b",
 };
 
-export default function DrinkCard({ drink, isFavorite, onToggleFavorite, onOpen, style }: DrinkCardProps) {
+export default function DrinkCard({ drink, isFavorite, hasNote, onToggleFavorite, onOpen, style }: DrinkCardProps) {
   return (
     <div
       className="group hover-clink animate-fade-in relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border p-5 transition-all duration-300 hover:-translate-y-1"
@@ -94,6 +95,15 @@ export default function DrinkCard({ drink, isFavorite, onToggleFavorite, onOpen,
             #{tag}
           </span>
         ))}
+        {hasNote && (
+          <span
+            className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+            style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
+            title="You wrote a note on this drink"
+          >
+            ✎ Note
+          </span>
+        )}
       </div>
     </div>
   );

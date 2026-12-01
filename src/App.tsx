@@ -6,7 +6,7 @@ import DrinkCard from "./components/DrinkCard";
 import DrinkModal from "./components/DrinkModal";
 import AddDrinkModal from "./components/AddDrinkModal";
 import GlassIcon from "./components/GlassIcon";
-import { CATEGORIES, STRENGTHS } from "./constants";
+import { CATEGORIES, NOTE_MAX_LENGTH, STRENGTHS } from "./constants";
 import { downloadBackup, readBackup } from "./backup";
 
 const CATEGORY_FILTERS: (Category | "All")[] = ["All", ...CATEGORIES];
@@ -16,6 +16,7 @@ export default function App() {
   const [theme, setTheme] = useLocalStorage<"dark" | "light">("amber-book-theme", "dark");
   const [favorites, setFavorites] = useLocalStorage<string[]>("amber-book-favorites", []);
   const [customDrinks, setCustomDrinks] = useLocalStorage<Drink[]>("amber-book-custom-drinks", []);
+  const [notes, setNotes] = useLocalStorage<Record<string, string>>("amber-book-notes", {});
 
   // Sync theme to <html> so body CSS variables (background, etc.) update correctly
   useEffect(() => {
@@ -77,6 +78,20 @@ export default function App() {
   const handleDeleteDrink = (id: string) => {
     setCustomDrinks((prev) => prev.filter((d) => d.id !== id));
     setFavorites((prev) => prev.filter((f) => f !== id));
+    setNotes((prev) => {
+      const { [id]: _removed, ...rest } = prev;
+      return rest;
+    });
+  };
+
+  const handleNoteChange = (id: string, text: string) => {
+    setNotes((prev) => {
+      if (text.trim() === "") {
+        const { [id]: _removed, ...rest } = prev;
+        return rest;
+      }
+      return { ...prev, [id]: text.slice(0, NOTE_MAX_LENGTH) };
+    });
   };
 
   const handleEditDrink = (drink: Drink) => {
@@ -91,13 +106,16 @@ export default function App() {
   };
 
   const handleExport = () => {
-    if (customDrinks.length === 0 && favorites.length === 0) {
-      showNotice("You haven't added any recipes or favorites yet, so there's nothing to export.", true);
+    const drinkIds = new Set(allDrinks.map((d) => d.id));
+    const exportNotes = Object.fromEntries(Object.entries(notes).filter(([id, text]) => drinkIds.has(id) && text.trim() !== ""));
+    const noteCount = Object.keys(exportNotes).length;
+    if (customDrinks.length === 0 && favorites.length === 0 && noteCount === 0) {
+      showNotice("You haven't added any recipes, favorites or notes yet, so there's nothing to export.", true);
       return;
     }
-    downloadBackup(customDrinks, favorites);
+    downloadBackup(customDrinks, favorites, exportNotes);
     showNotice(
-      `Exported ${customDrinks.length} ${customDrinks.length === 1 ? "recipe" : "recipes"} and ${favorites.length} ${favorites.length === 1 ? "favorite" : "favorites"}.`,
+      `Exported ${customDrinks.length} ${customDrinks.length === 1 ? "recipe" : "recipes"}, ${favorites.length} ${favorites.length === 1 ? "favorite" : "favorites"} and ${noteCount} ${noteCount === 1 ? "note" : "notes"}.`,
     );
   };
 
@@ -114,11 +132,25 @@ export default function App() {
     const newFavorites = result.favorites.filter((id) => knownIds.has(id) && !favorites.includes(id));
     if (newFavorites.length > 0) setFavorites((prev) => [...prev, ...newFavorites.filter((id) => !prev.includes(id))]);
 
+    // Restore notes only for drinks we have, and never overwrite a note you already wrote.
+    const fileNotes = Object.entries(result.notes).filter(([id]) => knownIds.has(id));
+    const newNotes = fileNotes.filter(([id]) => !notes[id]);
+    const keptNotes = fileNotes.filter(([id, text]) => notes[id] && notes[id] !== text).length;
+    if (newNotes.length > 0) {
+      setNotes((prev) => {
+        const next = { ...prev };
+        for (const [id, text] of newNotes) if (!next[id]) next[id] = text;
+        return next;
+      });
+    }
+
     const parts = [`Imported ${result.added.length} ${result.added.length === 1 ? "recipe" : "recipes"}`];
     if (newFavorites.length) parts.push(`${newFavorites.length} ${newFavorites.length === 1 ? "favorite" : "favorites"} restored`);
+    if (newNotes.length) parts.push(`${newNotes.length} ${newNotes.length === 1 ? "note" : "notes"} restored`);
+    if (keptNotes) parts.push(`${keptNotes} ${keptNotes === 1 ? "note" : "notes"} kept (you already had one)`);
     if (result.duplicates) parts.push(`${result.duplicates} already in your book`);
     if (result.invalid) parts.push(`${result.invalid} skipped (invalid)`);
-    showNotice(parts.join(" · ") + ".", result.added.length === 0 && newFavorites.length === 0 && result.invalid > 0);
+    showNotice(parts.join(" · ") + ".", result.added.length === 0 && newFavorites.length === 0 && newNotes.length === 0 && result.invalid > 0);
   };
 
   const resetFilters = () => {
@@ -174,8 +206,8 @@ export default function App() {
               </button>
               <button
                 onClick={handleExport}
-                aria-label="Export my recipes and favorites"
-                title="Export my added recipes and favorites to a file"
+                aria-label="Export my recipes, favorites and notes"
+                title="Export my recipes, favorites and notes to a file"
                 className="flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition-transform hover:scale-105 active:scale-95"
                 style={{ borderColor: "var(--border-strong)", color: "var(--text)", background: "var(--panel-2)" }}
               >
@@ -187,7 +219,7 @@ export default function App() {
               <button
                 onClick={() => importInputRef.current?.click()}
                 aria-label="Import recipes"
-                title="Import recipes and favorites from a file"
+                title="Import recipes, favorites and notes from a file"
                 className="flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition-transform hover:scale-105 active:scale-95"
                 style={{ borderColor: "var(--border-strong)", color: "var(--text)", background: "var(--panel-2)" }}
               >
@@ -333,6 +365,7 @@ export default function App() {
                 key={drink.id}
                 drink={drink}
                 isFavorite={favorites.includes(drink.id)}
+                hasNote={Boolean(notes[drink.id])}
                 onToggleFavorite={toggleFavorite}
                 onOpen={setActiveDrink}
                 style={{
@@ -352,6 +385,8 @@ export default function App() {
       <DrinkModal
         drink={activeDrink}
         isFavorite={activeDrink ? favorites.includes(activeDrink.id) : false}
+        note={activeDrink ? notes[activeDrink.id] ?? "" : ""}
+        onNoteChange={handleNoteChange}
         onToggleFavorite={toggleFavorite}
         onClose={() => setActiveDrink(null)}
         onEdit={handleEditDrink}

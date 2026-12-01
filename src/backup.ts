@@ -1,25 +1,25 @@
 import type { Drink } from "./types";
-import { CATEGORIES, DIFFICULTIES, GLASSES, STRENGTHS } from "./constants";
+import { CATEGORIES, DIFFICULTIES, GLASSES, NOTE_MAX_LENGTH, STRENGTHS } from "./constants";
 
 const BACKUP_FORMAT = "amber-book-recipes";
-const BACKUP_VERSION = 2; // v2 added "favorites"; v1 files (recipes only) still import fine
+const BACKUP_VERSION = 3; // v2 added "favorites", v3 added "notes"; older files still import fine
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 const isString = (v: unknown): v is string => typeof v === "string";
 const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every(isString);
 
-/** Builds the backup file contents (JSON text) for the user's own recipes and favorites. */
-export function createBackup(customDrinks: Drink[], favorites: string[]): string {
+/** Builds the backup file contents (JSON text) for the user's own recipes, favorites and notes. */
+export function createBackup(customDrinks: Drink[], favorites: string[], notes: Record<string, string>): string {
   return JSON.stringify(
-    { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), drinks: customDrinks, favorites },
+    { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), drinks: customDrinks, favorites, notes },
     null,
     2,
   );
 }
 
 /** Triggers a browser/Electron download of the backup file. */
-export function downloadBackup(customDrinks: Drink[], favorites: string[]) {
-  const blob = new Blob([createBackup(customDrinks, favorites)], { type: "application/json" });
+export function downloadBackup(customDrinks: Drink[], favorites: string[], notes: Record<string, string>) {
+  const blob = new Blob([createBackup(customDrinks, favorites, notes)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -64,13 +64,14 @@ function toDrink(raw: unknown): Drink | null {
 }
 
 export type ImportResult =
-  | { ok: true; added: Drink[]; duplicates: number; invalid: number; favorites: string[] }
+  | { ok: true; added: Drink[]; duplicates: number; invalid: number; favorites: string[]; notes: Record<string, string> }
   | { ok: false; error: string };
 
 /**
  * Reads a backup file. Drinks whose id already exists (in `existingIds`) are skipped, so an import
  * never overwrites anything; invalid entries are skipped and counted. `favorites` is the raw list of
  * favorite ids found in the file (the caller keeps only ids that exist and aren't favorited yet).
+ * `notes` holds the cleaned notes from the file (id -> text); the caller decides which ones to keep.
  */
 export async function readBackup(file: File, existingIds: Set<string>): Promise<ImportResult> {
   if (file.size > MAX_FILE_BYTES) return { ok: false, error: "That file is too large to be a recipe backup." };
@@ -86,6 +87,7 @@ export async function readBackup(file: File, existingIds: Set<string>): Promise<
   if (!Array.isArray(list)) return { ok: false, error: "That file doesn't look like an Amber Book recipe backup." };
 
   const favorites = Array.isArray(data) ? [] : (data as { favorites?: unknown }).favorites;
+  const rawNotes = Array.isArray(data) ? undefined : (data as { notes?: unknown }).notes;
   const seen = new Set(existingIds);
   const added: Drink[] = [];
   let duplicates = 0;
@@ -99,5 +101,14 @@ export async function readBackup(file: File, existingIds: Set<string>): Promise<
       added.push(drink);
     }
   }
-  return { ok: true, added, duplicates, invalid, favorites: isStringArray(favorites) ? [...new Set(favorites)] : [] };
+  const notes: Record<string, string> =
+    rawNotes && typeof rawNotes === "object" && !Array.isArray(rawNotes)
+      ? Object.fromEntries(
+          Object.entries(rawNotes as Record<string, unknown>)
+            .filter((e): e is [string, string] => isString(e[1]) && e[1].trim() !== "")
+            .map(([id, text]) => [id, text.slice(0, NOTE_MAX_LENGTH)]),
+        )
+      : {};
+
+  return { ok: true, added, duplicates, invalid, favorites: isStringArray(favorites) ? [...new Set(favorites)] : [], notes };
 }

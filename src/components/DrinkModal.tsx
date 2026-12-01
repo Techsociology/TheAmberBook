@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import type { Drink } from "../types";
 import GlassIcon from "./GlassIcon";
-import { DIFFICULTY_COLOR } from "../constants";
+import { DIFFICULTY_COLOR, NOTE_MAX_LENGTH } from "../constants";
 
 interface DrinkModalProps {
   drink: Drink | null;
   isFavorite: boolean;
+  note: string;
+  onNoteChange: (id: string, text: string) => void;
   onToggleFavorite: (id: string) => void;
   onClose: () => void;
   onEdit: (drink: Drink) => void;
@@ -37,6 +39,8 @@ function scaleAmount(amount: string, multiplier: number): string {
 export default function DrinkModal({
   drink,
   isFavorite,
+  note,
+  onNoteChange,
   onToggleFavorite,
   onClose,
   onEdit,
@@ -231,6 +235,22 @@ export default function DrinkModal({
                 </li>
               ))}
             </ol>
+          </div>
+
+          <div>
+            <h3 className="mb-3 text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--accent)" }}>
+              My notes
+            </h3>
+            <textarea
+              value={note}
+              onChange={(e) => onNoteChange(drink.id, e.target.value)}
+              maxLength={NOTE_MAX_LENGTH}
+              rows={3}
+              aria-label={`My notes for ${drink.name}`}
+              placeholder="Your own notes — e.g. less syrup next time…"
+              className="w-full resize-y rounded-xl border p-3 text-sm outline-none"
+              style={{ background: "var(--panel-3)", borderColor: "var(--border-strong)", color: "var(--text)" }}
+            />
           </div>
         </div>
 
