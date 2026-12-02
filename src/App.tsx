@@ -6,7 +6,8 @@ import DrinkCard from "./components/DrinkCard";
 import DrinkModal from "./components/DrinkModal";
 import AddDrinkModal from "./components/AddDrinkModal";
 import GlassIcon from "./components/GlassIcon";
-import { CATEGORIES, NOTE_MAX_LENGTH, STRENGTHS } from "./constants";
+import { CATEGORIES, NOTE_MAX_LENGTH, SORT_OPTIONS, STRENGTHS, type SortKey } from "./constants";
+import { sortDrinks } from "./sort";
 import { downloadBackup, readBackup } from "./backup";
 
 const CATEGORY_FILTERS: (Category | "All")[] = ["All", ...CATEGORIES];
@@ -23,6 +24,8 @@ export default function App() {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
 
+  const [storedSort, setStoredSort] = useLocalStorage<SortKey>("amber-book-sort", "default");
+  const sortKey: SortKey = SORT_OPTIONS.some((o) => o.value === storedSort) ? storedSort : "default";
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<Category | "All">("All");
   const [strength, setStrength] = useState<Strength | "All">("All");
@@ -43,7 +46,7 @@ export default function App() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return allDrinks.filter((d) => {
+    const matches = allDrinks.filter((d) => {
       if (category !== "All" && d.category !== category) return false;
       if (strength !== "All" && d.strength !== strength) return false;
       if (showFavoritesOnly && !favorites.includes(d.id)) return false;
@@ -53,7 +56,8 @@ export default function App() {
       }
       return true;
     });
-  }, [allDrinks, category, strength, showFavoritesOnly, favorites, search]);
+    return sortDrinks(matches, sortKey);
+  }, [allDrinks, category, strength, showFavoritesOnly, favorites, search, sortKey]);
 
   const toggleFavorite = (id: string) => {
     setFavorites((prev) => (prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id]));
@@ -343,9 +347,26 @@ export default function App() {
           </div>
         </div>
 
-        <p className="mt-4 text-xs" style={{ color: "var(--text-faint)" }}>
-          {filtered.length} {filtered.length === 1 ? "recipe" : "recipes"} found
-        </p>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs" style={{ color: "var(--text-faint)" }}>
+            {filtered.length} {filtered.length === 1 ? "recipe" : "recipes"} found
+          </p>
+          <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--text-faint)" }}>
+            Sort:
+            <select
+              value={sortKey}
+              onChange={(e) => setStoredSort(e.target.value as SortKey)}
+              className="rounded-full border px-3 py-1.5 text-xs font-semibold normal-case tracking-normal outline-none"
+              style={{ background: "var(--panel-2)", borderColor: "var(--border-strong)", color: "var(--text)" }}
+            >
+              {SORT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value} style={{ background: "var(--panel-2)", color: "var(--text)" }}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </div>
 
       {/* Grid */}
