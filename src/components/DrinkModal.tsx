@@ -237,7 +237,7 @@ export default function DrinkModal({
             </ol>
           </div>
 
-          <div>
+          <div className="sm:col-span-2">
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--accent)" }}>
               My notes
             </h3>

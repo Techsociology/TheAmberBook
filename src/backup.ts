@@ -1,3 +1,6 @@
+import { Capacitor } from "@capacitor/core";
+import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
+import { Share } from "@capacitor/share";
 import type { Drink } from "./types";
 import { CATEGORIES, DIFFICULTIES, GLASSES, NOTE_MAX_LENGTH, STRENGTHS } from "./constants";
 
@@ -17,17 +20,42 @@ export function createBackup(customDrinks: Drink[], favorites: string[], notes: 
   );
 }
 
-/** Triggers a browser/Electron download of the backup file. */
-export function downloadBackup(customDrinks: Drink[], favorites: string[], notes: Record<string, string>) {
-  const blob = new Blob([createBackup(customDrinks, favorites, notes)], { type: "application/json" });
+/** True when running inside the Android app (not the browser or Electron). */
+export const isNativeApp = () => Capacitor.isNativePlatform();
+
+/**
+ * Saves the backup file. In the browser/Electron it triggers a normal download; in the Android app it
+ * opens the share sheet (Save to Drive/Files, send to chat, ...) because WebViews can't download blobs.
+ */
+export async function downloadBackup(
+  customDrinks: Drink[],
+  favorites: string[],
+  notes: Record<string, string>,
+): Promise<"saved" | "cancelled"> {
+  const text = createBackup(customDrinks, favorites, notes);
+  const fileName = `amber-book-recipes-${new Date().toISOString().slice(0, 10)}.json`;
+
+  if (isNativeApp()) {
+    const { uri } = await Filesystem.writeFile({ path: fileName, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 });
+    try {
+      await Share.share({ title: fileName, url: uri, dialogTitle: "Save your Amber Book backup" });
+    } catch (e) {
+      if (/cancel/i.test(e instanceof Error ? e.message : String(e))) return "cancelled";
+      throw e;
+    }
+    return "saved";
+  }
+
+  const blob = new Blob([text], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `amber-book-recipes-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = fileName;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return "saved";
 }
 
 /** Returns a clean Drink if `raw` has the right shape, otherwise null. Unknown fields are dropped. */

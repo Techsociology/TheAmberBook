@@ -47,3 +47,7 @@ yarn-error.log*
 
 # Electron packager output
 TheAmberBook-*/
+
+# Android signing keys (never commit these)
+*.jks
+*.keystore

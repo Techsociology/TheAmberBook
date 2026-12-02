@@ -75,6 +75,25 @@ chmod +x TheAmberBook   # first time only
 
 ---
 
+### Build an Android APK
+
+The same web build also runs on Android through [Capacitor](https://capacitorjs.com/). The **Build The Amber Book** GitHub Action builds the Windows, Linux and Android versions together:
+
+1. Open the repo's **Actions** tab, choose **Build The Amber Book** and click **Run workflow** (enter a version).
+2. When it finishes, download the APK from the run's **Artifacts** section (it is also attached to the `v<version>` release) and install it on your phone (you may need to allow installs from unknown sources).
+
+By default the APK is signed with a temporary debug key, which means **a later build can't update an earlier one** — Android makes you uninstall first, which erases the app's data (use **Export** before that). To get updatable builds, sign every build with your own key:
+
+```bash
+keytool -genkeypair -v -storetype PKCS12 -keystore amberbook.jks -alias amberbook -keyalg RSA -keysize 2048 -validity 10000
+# PowerShell: [Convert]::ToBase64String([IO.File]::ReadAllBytes("amberbook.jks"))
+# macOS/Linux: base64 -w0 amberbook.jks
+```
+
+Then add these four **repository secrets** (Settings → Secrets and variables → Actions): `ANDROID_KEYSTORE_BASE64` (the base64 text), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`amberbook` above) and `ANDROID_KEY_PASSWORD`. Keep the `.jks` file safe and out of git — if you lose it you can't update installed copies.
+
+To build locally instead: `npm install`, `npm run build`, `npx cap sync android`, then open the `android/` folder in Android Studio.
+
 ## 🗂️ Project structure
 
 ```

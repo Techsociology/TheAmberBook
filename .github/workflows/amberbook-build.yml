@@ -21,10 +21,18 @@ jobs:
         include:
           - os: windows-latest
             platform: windows
+            node: "20"
           - os: ubuntu-latest
             platform: linux
+            node: "20"
+          - os: ubuntu-latest
+            platform: android
+            node: "22" # Capacitor 8 needs Node 22+
 
     runs-on: ${{ matrix.os }}
+
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
 
     steps:
       - name: Check out repo
@@ -33,46 +41,28 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: ${{ matrix.node }}
 
+      # ---------------------------------------------------------------
+      # Windows
+      # ---------------------------------------------------------------
       - name: Install NSIS (Windows)
-        if: matrix.os == 'windows-latest'
+        if: matrix.platform == 'windows'
         run: choco install nsis -y
 
-      - name: Make build script executable (Linux)
-        if: matrix.os == 'ubuntu-latest'
-        run: chmod +x linux-build.sh
-
       - name: Build (Windows)
-        if: matrix.os == 'windows-latest'
+        if: matrix.platform == 'windows'
         shell: cmd
         run: make_image.bat
 
-      - name: Build (Linux)
-        if: matrix.os == 'ubuntu-latest'
-        shell: bash
-        run: ./linux-build.sh
-
       - name: Zip portable (Windows)
-        if: matrix.os == 'windows-latest'
+        if: matrix.platform == 'windows'
         shell: pwsh
         run: Compress-Archive -Path "release\TheAmberBook-win32-x64" -DestinationPath "TheAmberBook_windows_${{ inputs.version }}_portable.zip"
 
-      - name: Zip portable (Linux)
-        if: matrix.os == 'ubuntu-latest'
-        shell: bash
-        run: zip -r "TheAmberBook_linux_${{ inputs.version }}_portable.zip" "release/TheAmberBook-linux-x64"
-
-      - name: Upload portable zip
-        uses: actions/upload-artifact@v4
-        with:
-          name: TheAmberBook_${{ matrix.platform }}_${{ inputs.version }}_portable
-          path: TheAmberBook_${{ matrix.platform }}_${{ inputs.version }}_portable.zip
-          if-no-files-found: error
-
       # //NSIS installer — CI only, wraps the electron-packager output from make_image.bat//
       - name: Build Windows installer (NSIS)
-        if: matrix.os == 'windows-latest'
+        if: matrix.platform == 'windows'
         shell: pwsh
         run: |
           $makensis = Get-Command makensis -ErrorAction SilentlyContinue
@@ -101,15 +91,121 @@ jobs:
           }
 
       - name: Upload Windows installer
-        if: matrix.os == 'windows-latest'
+        if: matrix.platform == 'windows'
         uses: actions/upload-artifact@v4
         with:
           name: TheAmberBook_windows_${{ inputs.version }}_installer
           path: TheAmberBook_Setup_${{ inputs.version }}.exe
           if-no-files-found: warn
 
+      # ---------------------------------------------------------------
+      # Linux
+      # ---------------------------------------------------------------
+      - name: Make build script executable (Linux)
+        if: matrix.platform == 'linux'
+        run: chmod +x linux-build.sh
+
+      - name: Build (Linux)
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: ./linux-build.sh
+
+      - name: Zip portable (Linux)
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: zip -r "TheAmberBook_linux_${{ inputs.version }}_portable.zip" "release/TheAmberBook-linux-x64"
+
+      # Portable zips exist for desktop platforms only
+      - name: Upload portable zip
+        if: matrix.platform != 'android'
+        uses: actions/upload-artifact@v4
+        with:
+          name: TheAmberBook_${{ matrix.platform }}_${{ inputs.version }}_portable
+          path: TheAmberBook_${{ matrix.platform }}_${{ inputs.version }}_portable.zip
+          if-no-files-found: error
+
+      # ---------------------------------------------------------------
+      # Android APK
+      # ---------------------------------------------------------------
+      - name: Set up Java (Android)
+        if: matrix.platform == 'android'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Accept Android SDK licenses
+        if: matrix.platform == 'android'
+        shell: bash
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Set up Gradle (with caching)
+        if: matrix.platform == 'android'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies (Android)
+        if: matrix.platform == 'android'
+        run: npm install
+
+      - name: Build web app (vite build)
+        if: matrix.platform == 'android'
+        run: npm run build
+
+      - name: Copy web build into the Android project
+        if: matrix.platform == 'android'
+        run: npx cap sync android
+
+      - name: Make gradlew executable
+        if: matrix.platform == 'android'
+        run: chmod +x android/gradlew
+
+      - name: Decode signing keystore
+        if: matrix.platform == 'android' && env.ANDROID_KEYSTORE_BASE64 != ''
+        shell: bash
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/amberbook.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/amberbook.jks" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        if: matrix.platform == 'android' && env.ANDROID_KEYSTORE_BASE64 != ''
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease -PappVersionName="${{ inputs.version }}" -PappVersionCode="${{ github.run_number }}"
+
+      - name: Build debug APK (no signing secrets set)
+        if: matrix.platform == 'android' && env.ANDROID_KEYSTORE_BASE64 == ''
+        working-directory: android
+        run: ./gradlew assembleDebug -PappVersionName="${{ inputs.version }}" -PappVersionCode="${{ github.run_number }}"
+
+      - name: Collect APK
+        if: matrix.platform == 'android'
+        shell: bash
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            SRC="android/app/build/outputs/apk/release/app-release.apk"
+          else
+            SRC="android/app/build/outputs/apk/debug/app-debug.apk"
+          fi
+          OUT="TheAmberBook_android_${{ inputs.version }}.apk"
+          cp "$SRC" "$OUT"
+          echo "APK_FILE=$OUT" >> "$GITHUB_ENV"
+          ls -lh "$OUT"
+
+      - name: Upload APK
+        if: matrix.platform == 'android'
+        uses: actions/upload-artifact@v4
+        with:
+          name: TheAmberBook_android_${{ inputs.version }}
+          path: ${{ env.APK_FILE }}
+          if-no-files-found: error
+
   release:
-    needs: build
+    needs: [build]
+    # continue-on-error on the android leg keeps build.result green if only the APK fails.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

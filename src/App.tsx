@@ -8,7 +8,7 @@ import AddDrinkModal from "./components/AddDrinkModal";
 import GlassIcon from "./components/GlassIcon";
 import { CATEGORIES, NOTE_MAX_LENGTH, SORT_OPTIONS, STRENGTHS, type SortKey } from "./constants";
 import { sortDrinks } from "./sort";
-import { downloadBackup, readBackup } from "./backup";
+import { downloadBackup, isNativeApp, readBackup } from "./backup";
 
 const CATEGORY_FILTERS: (Category | "All")[] = ["All", ...CATEGORIES];
 const STRENGTH_FILTERS: (Strength | "All")[] = ["All", ...STRENGTHS];
@@ -109,7 +109,7 @@ export default function App() {
     setActiveDrink(updated);
   };
 
-  const handleExport = () => {
+  const handleExport = async () => {
     const drinkIds = new Set(allDrinks.map((d) => d.id));
     const exportNotes = Object.fromEntries(Object.entries(notes).filter(([id, text]) => drinkIds.has(id) && text.trim() !== ""));
     const noteCount = Object.keys(exportNotes).length;
@@ -117,10 +117,15 @@ export default function App() {
       showNotice("You haven't added any recipes, favorites or notes yet, so there's nothing to export.", true);
       return;
     }
-    downloadBackup(customDrinks, favorites, exportNotes);
-    showNotice(
-      `Exported ${customDrinks.length} ${customDrinks.length === 1 ? "recipe" : "recipes"}, ${favorites.length} ${favorites.length === 1 ? "favorite" : "favorites"} and ${noteCount} ${noteCount === 1 ? "note" : "notes"}.`,
-    );
+    try {
+      const outcome = await downloadBackup(customDrinks, favorites, exportNotes);
+      if (outcome === "cancelled") return;
+      showNotice(
+        `Exported ${customDrinks.length} ${customDrinks.length === 1 ? "recipe" : "recipes"}, ${favorites.length} ${favorites.length === 1 ? "favorite" : "favorites"} and ${noteCount} ${noteCount === 1 ? "note" : "notes"}.`,
+      );
+    } catch {
+      showNotice("Couldn't export the backup. Please try again.", true);
+    }
   };
 
   const handleImportFile = async (file: File) => {
@@ -187,10 +192,10 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={handleSurprise}
-                className="flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold shadow transition-transform hover:scale-105 active:scale-95"
+                className="flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold shadow transition-transform hover:scale-105 active:scale-95"
                 style={{ background: "var(--accent)", color: "var(--accent-contrast)" }}
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
@@ -200,7 +205,7 @@ export default function App() {
               </button>
               <button
                 onClick={() => setShowAddModal(true)}
-                className="flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition-transform hover:scale-105 active:scale-95"
+                className="flex items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2.5 text-sm font-semibold transition-transform hover:scale-105 active:scale-95"
                 style={{ borderColor: "var(--border-strong)", color: "var(--text)", background: "var(--panel-2)" }}
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
@@ -212,7 +217,7 @@ export default function App() {
                 onClick={handleExport}
                 aria-label="Export my recipes, favorites and notes"
                 title="Export my recipes, favorites and notes to a file"
-                className="flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition-transform hover:scale-105 active:scale-95"
+                className="flex items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2.5 text-sm font-semibold transition-transform hover:scale-105 active:scale-95"
                 style={{ borderColor: "var(--border-strong)", color: "var(--text)", background: "var(--panel-2)" }}
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
@@ -224,7 +229,7 @@ export default function App() {
                 onClick={() => importInputRef.current?.click()}
                 aria-label="Import recipes"
                 title="Import recipes, favorites and notes from a file"
-                className="flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition-transform hover:scale-105 active:scale-95"
+                className="flex items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2.5 text-sm font-semibold transition-transform hover:scale-105 active:scale-95"
                 style={{ borderColor: "var(--border-strong)", color: "var(--text)", background: "var(--panel-2)" }}
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
@@ -235,7 +240,7 @@ export default function App() {
               <input
                 ref={importInputRef}
                 type="file"
-                accept=".json"
+                accept={isNativeApp() ? undefined : ".json"}
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
