@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu } = require("electron");
+const { app, BrowserWindow, Menu, shell } = require("electron");
 const path = require("path");
 const fs = require("fs");
 
@@ -26,6 +26,10 @@ function usePortableDataIfNeeded() {
 }
 usePortableDataIfNeeded();
 
+// The share menu's Email option opens a mailto: link. It must open in the user's own mail app,
+// never inside this window, and nothing else is allowed to leave the app.
+const ALLOWED_EXTERNAL = /^mailto:/;
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280,
@@ -42,6 +46,16 @@ function createWindow() {
   });
 
   Menu.setApplicationMenu(null);
+
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (ALLOWED_EXTERNAL.test(url)) shell.openExternal(url);
+    return { action: "deny" };
+  });
+  win.webContents.on("will-navigate", (event, url) => {
+    if (url === win.webContents.getURL()) return;
+    event.preventDefault();
+    if (ALLOWED_EXTERNAL.test(url)) shell.openExternal(url);
+  });
 
   // The Vite build outputs a single, fully self-contained dist/index.html
   // (thanks to vite-plugin-singlefile), so it can be loaded directly from disk.

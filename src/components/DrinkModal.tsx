@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import type { Drink } from "../types";
 import GlassIcon from "./GlassIcon";
 import { DIFFICULTY_COLOR, NOTE_MAX_LENGTH } from "../constants";
+import { recipeToText } from "../recipeText";
+import { canNativeShare, copyText, shareText } from "../share";
+import ShareMenu from "./ShareMenu";
 
 interface DrinkModalProps {
   drink: Drink | null;
@@ -65,50 +68,51 @@ export default function DrinkModal({
   onDelete,
 }: DrinkModalProps) {
   const [servings, setServings] = useState(1);
-  const [copied, setCopied] = useState(false);
-  const [shared, setShared] = useState(false);
+  // Which button just did something, and whether it worked (shown for 2 seconds).
+  const [showShareMenu, setShowShareMenu] = useState(false);
+  const [feedback, setFeedback] = useState<{ button: "copy" | "share"; ok: boolean } | null>(null);
 
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const handler = (e: KeyboardEvent) => { if (e.key !== "Escape") return; if (showShareMenu) setShowShareMenu(false); else onClose(); };
     addEventListener("keydown", handler);
     document.body.style.overflow = drink ? "hidden" : "";
     return () => {
       removeEventListener("keydown", handler);
       document.body.style.overflow = "";
     };
-  }, [drink, onClose]);
+  }, [drink, onClose, showShareMenu]);
 
   // Reset servings when drink changes
-  useEffect(() => { setServings(1); }, [drink?.id]);
+  useEffect(() => { setServings(1); setShowShareMenu(false); }, [drink?.id]);
 
   if (!drink) return null;
 
-  const handleCopyIngredients = () => {
-    const lines = drink.ingredients.map(
-      (ing) => `${scaleAmount(ing.amount, servings)}  ${ing.item}`
-    );
+  const flash = (button: "copy" | "share", ok: boolean) => {
+    setFeedback({ button, ok });
+    setTimeout(() => setFeedback(null), 2000);
+  };
+  const copyOk = feedback?.button === "copy" && feedback.ok;
+  const copyFailed = feedback?.button === "copy" && !feedback.ok;
+  const shareOk = feedback?.button === "share" && feedback.ok;
+  const shareFailed = feedback?.button === "share" && !feedback.ok;
+
+  const handleCopyIngredients = async () => {
+    const lines = drink.ingredients.map((ing) => `${scaleAmount(ing.amount, servings)}  ${ing.item}`);
     if (drink.garnish) lines.push(`Garnish: ${drink.garnish}`);
-    navigator.clipboard.writeText(`${drink.name}\n\n${lines.join("\n")}`).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
+    flash("copy", await copyText(`${drink.name}\n\n${lines.join("\n")}`));
   };
 
-  const handleShare = () => {
-    const text = `🍹 ${drink.name}\n\nIngredients:\n${drink.ingredients
-      .map((i) => `• ${scaleAmount(i.amount, servings)} ${i.item}`)
-      .join("\n")}\n\nMethod:\n${drink.method
-      .map((s, i) => `${i + 1}. ${s}`)
-      .join("\n")}`;
+  const recipeText = recipeToText(drink, servings, (amount) => scaleAmount(amount, servings));
 
-    if (navigator.share) {
-      navigator.share({ title: drink.name, text }).catch(() => {});
-    } else {
-      navigator.clipboard.writeText(text).then(() => {
-        setShared(true);
-        setTimeout(() => setShared(false), 2000);
-      });
+  const handleShare = async () => {
+    // No system share sheet (Windows/Linux app, some browsers): show our own small menu.
+    if (!canNativeShare()) {
+      setShowShareMenu(true);
+      return;
     }
+    const outcome = await shareText(drink.name, recipeText);
+    if (outcome === "copied") flash("share", true);
+    else if (outcome === "failed") flash("share", false);
   };
 
   const handleDelete = () => {
@@ -292,29 +296,29 @@ export default function DrinkModal({
             <button
               onClick={handleCopyIngredients}
               className="flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors"
-              style={{ borderColor: "var(--border-strong)", color: copied ? "var(--accent)" : "var(--text-muted)", background: "var(--panel-3)" }}
+              style={{ borderColor: "var(--border-strong)", color: copyOk ? "var(--accent)" : copyFailed ? "var(--danger)" : "var(--text-muted)", background: "var(--panel-3)" }}
             >
               <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2}>
-                {copied
+                {copyOk
                   ? <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                   : <><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>
                 }
               </svg>
-              {copied ? "Copied!" : "Copy ingredients"}
+              {copyOk ? "Copied!" : copyFailed ? "Couldn’t copy" : "Copy ingredients"}
             </button>
 
             <button
               onClick={handleShare}
               className="flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors"
-              style={{ borderColor: "var(--border-strong)", color: shared ? "var(--accent)" : "var(--text-muted)", background: "var(--panel-3)" }}
+              style={{ borderColor: "var(--border-strong)", color: shareOk ? "var(--accent)" : shareFailed ? "var(--danger)" : "var(--text-muted)", background: "var(--panel-3)" }}
             >
               <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2}>
-                {shared
+                {shareOk
                   ? <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                   : <path strokeLinecap="round" strokeLinejoin="round" d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13" />
                 }
               </svg>
-              {shared ? "Copied!" : "Share recipe"}
+              {shareOk ? "Copied!" : shareFailed ? "Couldn’t copy" : "Share recipe"}
             </button>
 
             {drink.custom && (
@@ -348,6 +352,18 @@ export default function DrinkModal({
           </div>
         </div>
       </div>
+
+      {showShareMenu && (
+        <ShareMenu
+          title={drink.name}
+          text={recipeText}
+          onCopy={async () => {
+            setShowShareMenu(false);
+            flash("share", await copyText(recipeText));
+          }}
+          onClose={() => setShowShareMenu(false)}
+        />
+      )}
     </div>
   );
 }
