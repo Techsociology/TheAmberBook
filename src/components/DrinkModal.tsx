@@ -14,26 +14,44 @@ interface DrinkModalProps {
   onDelete: (id: string) => void;
 }
 
+// A quantity like "2", "3/4", "1 1/2" or "0.5"; ranges like "2-3" are two of them.
+const NUMBER = String.raw`\d+\s+\d+\/\d+|\d+\/\d+|\d*\.?\d+`;
+const QUANTITY = new RegExp(`^(${NUMBER})(?:(\s*[-–]\s*)(${NUMBER}))?`);
+
+function parseNumber(text: string): number {
+  return text
+    .trim()
+    .split(/\s+/)
+    .reduce((sum, part) => {
+      if (part.includes("/")) {
+        const [n, d] = part.split("/").map(Number);
+        return sum + n / d;
+      }
+      return sum + parseFloat(part);
+    }, 0);
+}
+
+/** Quarters read best in a recipe: 1.5 -> "1 1/2", 0.75 -> "3/4". Anything else gets up to 2 decimals. */
+function formatNumber(n: number): string {
+  const quarters = Math.round(n * 4);
+  if (Math.abs(n * 4 - quarters) < 1e-9) {
+    const whole = Math.floor(quarters / 4);
+    const rest = quarters % 4;
+    const fraction = rest === 0 ? "" : rest === 2 ? "1/2" : `${rest}/4`;
+    if (whole === 0) return fraction || "0";
+    return fraction ? `${whole} ${fraction}` : String(whole);
+  }
+  return n.toFixed(2).replace(/\.?0+$/, "");
+}
+
+/** Scales the leading quantity (or range) of an amount: "1 1/2 oz" x2 -> "3 oz", "2-3 dashes" x2 -> "4-6 dashes". */
 function scaleAmount(amount: string, multiplier: number): string {
   if (multiplier === 1) return amount;
-  // Match leading number (int or fraction like 3/4 or decimal)
-  const match = amount.match(/^(\d+\/\d+|\d*\.?\d+)/);
-  if (!match) return amount;
-  const raw = match[1];
-  let num: number;
-  if (raw.includes("/")) {
-    const [n, d] = raw.split("/").map(Number);
-    num = n / d;
-  } else {
-    num = parseFloat(raw);
-  }
-  const scaled = num * multiplier;
-  // Format nicely
-  const nice =
-    scaled % 1 === 0
-      ? scaled.toString()
-      : scaled.toFixed(2).replace(/\.?0+$/, "");
-  return amount.replace(match[1], nice);
+  const match = amount.match(QUANTITY);
+  if (!match) return amount; // "Pinch", "Top", ...
+  const [whole, from, separator, to] = match;
+  const scaled = formatNumber(parseNumber(from) * multiplier) + (to ? separator + formatNumber(parseNumber(to) * multiplier) : "");
+  return scaled + amount.slice(whole.length);
 }
 
 export default function DrinkModal({
