@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DRINKS } from "./data/drinks";
 import type { Category, Drink, Strength } from "./types";
+import { useAndroidBackButton } from "./hooks/useAndroidBackButton";
 import { useLocalStorage } from "./hooks/useLocalStorage";
 import DrinkCard from "./components/DrinkCard";
 import DrinkModal from "./components/DrinkModal";
@@ -58,6 +59,15 @@ export default function App() {
     });
     return sortDrinks(matches, sortKey);
   }, [allDrinks, category, strength, showFavoritesOnly, favorites, search, sortKey]);
+
+  // Android back button: close the top-most open window first (edit form, add form, then the recipe).
+  useAndroidBackButton(() => {
+    if (editDrink) setEditDrink(null);
+    else if (showAddModal) setShowAddModal(false);
+    else if (activeDrink) setActiveDrink(null);
+    else return false;
+    return true;
+  });
 
   const toggleFavorite = (id: string) => {
     setFavorites((prev) => (prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id]));
