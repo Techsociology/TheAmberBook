@@ -8,6 +8,7 @@ import DrinkModal from "./components/DrinkModal";
 import AddDrinkModal from "./components/AddDrinkModal";
 import GlassIcon from "./components/GlassIcon";
 import { CATEGORIES, NOTE_MAX_LENGTH, SORT_OPTIONS, STRENGTHS, type SortKey } from "./constants";
+import { matchesSearch, parseSearch } from "./search";
 import { sortDrinks } from "./sort";
 import { downloadBackup, isNativeApp, readBackup } from "./backup";
 
@@ -46,15 +47,12 @@ export default function App() {
   const allDrinks = useMemo(() => [...customDrinks, ...DRINKS], [customDrinks]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const terms = parseSearch(search);
     const matches = allDrinks.filter((d) => {
       if (category !== "All" && d.category !== category) return false;
       if (strength !== "All" && d.strength !== strength) return false;
       if (showFavoritesOnly && !favorites.includes(d.id)) return false;
-      if (q) {
-        const haystack = [d.name, ...d.tags, ...d.ingredients.map((i) => i.item)].join(" ").toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
+      if (!matchesSearch(d, terms)) return false;
       return true;
     });
     return sortDrinks(matches, sortKey);
@@ -287,7 +285,7 @@ export default function App() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name, ingredient, or tag — e.g. 'lime' or 'smoky'..."
+              placeholder="Search by name, ingredient, or tag — e.g. 'gin, lime' or 'smoky'..."
               className="w-full bg-transparent text-sm outline-none"
               style={{ color: "var(--text)" }}
             />
