@@ -32,6 +32,7 @@ export default function App() {
   const [category, setCategory] = useState<Category | "All">("All");
   const [strength, setStrength] = useState<Strength | "All">("All");
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+  const [tag, setTag] = useState<string | null>(null);
   const [activeDrink, setActiveDrink] = useState<Drink | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editDrink, setEditDrink] = useState<Drink | null>(null);
@@ -52,11 +53,12 @@ export default function App() {
       if (category !== "All" && d.category !== category) return false;
       if (strength !== "All" && d.strength !== strength) return false;
       if (showFavoritesOnly && !favorites.includes(d.id)) return false;
+      if (tag && !d.tags.includes(tag)) return false;
       if (!matchesSearch(d, terms)) return false;
       return true;
     });
     return sortDrinks(matches, sortKey);
-  }, [allDrinks, category, strength, showFavoritesOnly, favorites, search, sortKey]);
+  }, [allDrinks, category, strength, showFavoritesOnly, tag, favorites, search, sortKey]);
 
   // Android back button: close the top-most open window first (edit form, add form, then the recipe).
   useAndroidBackButton(() => {
@@ -175,6 +177,18 @@ export default function App() {
     setCategory("All");
     setStrength("All");
     setShowFavoritesOnly(false);
+    setTag(null);
+  };
+
+  // Tapping a tag on a card filters by it (tap it again to undo); from the recipe window it also closes the recipe.
+  const handleCardTagClick = (clicked: string) => {
+    setTag((current) => (current === clicked ? null : clicked));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const handleModalTagClick = (clicked: string) => {
+    setTag(clicked);
+    setActiveDrink(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
@@ -352,7 +366,7 @@ export default function App() {
               </svg>
               Favorites ({favorites.length})
             </button>
-            {(search || category !== "All" || strength !== "All" || showFavoritesOnly) && (
+            {(search || category !== "All" || strength !== "All" || showFavoritesOnly || tag) && (
               <button onClick={resetFilters} className="ml-1 text-xs underline" style={{ color: "var(--text-faint)" }}>
                 Clear filters
               </button>
@@ -361,9 +375,22 @@ export default function App() {
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs" style={{ color: "var(--text-faint)" }}>
-            {filtered.length} {filtered.length === 1 ? "recipe" : "recipes"} found
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs" style={{ color: "var(--text-faint)" }}>
+              {filtered.length} {filtered.length === 1 ? "recipe" : "recipes"} found
+            </p>
+            {tag && (
+              <button
+                onClick={() => setTag(null)}
+                aria-label={`Remove the #${tag} filter`}
+                className="flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                style={{ background: "var(--accent)", color: "var(--accent-contrast)" }}
+              >
+                #{tag}
+                <span aria-hidden="true">×</span>
+              </button>
+            )}
+          </div>
           <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--text-faint)" }}>
             Sort:
             <select
@@ -400,6 +427,8 @@ export default function App() {
                 drink={drink}
                 isFavorite={favorites.includes(drink.id)}
                 hasNote={Boolean(notes[drink.id])}
+                activeTag={tag}
+                onTagClick={handleCardTagClick}
                 onToggleFavorite={toggleFavorite}
                 onOpen={setActiveDrink}
                 style={{
@@ -421,6 +450,7 @@ export default function App() {
         isFavorite={activeDrink ? favorites.includes(activeDrink.id) : false}
         note={activeDrink ? notes[activeDrink.id] ?? "" : ""}
         onNoteChange={handleNoteChange}
+        onTagClick={handleModalTagClick}
         onToggleFavorite={toggleFavorite}
         onClose={() => setActiveDrink(null)}
         onEdit={handleEditDrink}

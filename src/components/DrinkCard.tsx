@@ -7,6 +7,9 @@ interface DrinkCardProps {
   drink: Drink;
   isFavorite: boolean;
   hasNote: boolean;
+  /** The tag currently used as a filter (its chip is highlighted). */
+  activeTag: string | null;
+  onTagClick: (tag: string) => void;
   onToggleFavorite: (id: string) => void;
   onOpen: (drink: Drink) => void;
   style?: CSSProperties;
@@ -19,7 +22,7 @@ const strengthColor: Record<string, string> = {
   Strong: "#c1553b",
 };
 
-export default function DrinkCard({ drink, isFavorite, hasNote, onToggleFavorite, onOpen, style }: DrinkCardProps) {
+export default function DrinkCard({ drink, isFavorite, hasNote, activeTag, onTagClick, onToggleFavorite, onOpen, style }: DrinkCardProps) {
   return (
     <div
       className="group hover-clink animate-fade-in relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border p-5 transition-all duration-300 hover:-translate-y-1"
@@ -87,13 +90,24 @@ export default function DrinkCard({ drink, isFavorite, hasNote, onToggleFavorite
 
       <div className="mt-3 flex flex-wrap gap-1.5">
         {drink.tags.slice(0, 3).map((tag) => (
-          <span
+          <button
+            type="button"
             key={tag}
-            className="rounded-full px-2 py-0.5 text-[10px]"
-            style={{ background: "var(--panel-3)", color: "var(--text-faint)" }}
+            onClick={(e) => {
+              e.stopPropagation(); // don't open the recipe
+              onTagClick(tag);
+            }}
+            aria-pressed={activeTag === tag}
+            title={`Show all #${tag} drinks`}
+            className="rounded-full px-2 py-0.5 text-[10px] transition-colors hover:brightness-125"
+            style={
+              activeTag === tag
+                ? { background: "var(--accent)", color: "var(--accent-contrast)" }
+                : { background: "var(--panel-3)", color: "var(--text-faint)" }
+            }
           >
             #{tag}
-          </span>
+          </button>
         ))}
         {hasNote && (
           <span

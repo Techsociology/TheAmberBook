@@ -14,6 +14,8 @@ interface DrinkModalProps {
   onToggleFavorite: (id: string) => void;
   onClose: () => void;
   onEdit: (drink: Drink) => void;
+  /** Tapping a tag closes the recipe and shows every drink with that tag. */
+  onTagClick: (tag: string) => void;
   onDelete: (id: string) => void;
 }
 
@@ -65,6 +67,7 @@ export default function DrinkModal({
   onToggleFavorite,
   onClose,
   onEdit,
+  onTagClick,
   onDelete,
 }: DrinkModalProps) {
   const [servings, setServings] = useState(1);
@@ -280,9 +283,16 @@ export default function DrinkModal({
         <div className="border-t p-6 pt-4" style={{ borderColor: "var(--border)" }}>
           <div className="flex flex-wrap gap-2">
             {drink.tags.map((tag) => (
-              <span key={tag} className="rounded-full px-3 py-1 text-xs" style={{ background: "var(--panel-3)", color: "var(--text-faint)" }}>
+              <button
+                type="button"
+                key={tag}
+                onClick={() => onTagClick(tag)}
+                title={`Show all #${tag} drinks`}
+                className="rounded-full px-3 py-1 text-xs transition-colors hover:brightness-125"
+                style={{ background: "var(--panel-3)", color: "var(--text-faint)" }}
+              >
                 #{tag}
-              </span>
+              </button>
             ))}
             {drink.custom && (
               <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
