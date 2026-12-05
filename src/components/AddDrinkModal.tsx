@@ -3,6 +3,7 @@ import type { CSSProperties, FormEvent } from "react";
 import type { Category, Difficulty, Drink, GlassType, Ingredient, Strength } from "../types";
 import GlassIcon from "./GlassIcon";
 import { CATEGORIES, STRENGTHS, DIFFICULTIES, GLASSES, DIFFICULTY_COLOR } from "../constants";
+import { parseRecipeText } from "../parseRecipe";
 
 interface AddDrinkModalProps {
   onClose: () => void;
@@ -30,6 +31,40 @@ export default function AddDrinkModal({ onClose, onSave, editDrink }: AddDrinkMo
   const [ingredients, setIngredients] = useState<Ingredient[]>(editDrink?.ingredients ?? [{ amount: "", item: "" }]);
   const [method, setMethod] = useState<string[]>(editDrink?.method ?? [""]);
   const [error, setError] = useState("");
+
+  // "Paste a recipe": read a pasted text and fill in the form (nothing is saved until the user clicks Save).
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState("");
+  const [pasteMessage, setPasteMessage] = useState("");
+
+  const handleFillFromPaste = () => {
+    const parsed = parseRecipeText(pasteText);
+    const filled: string[] = [];
+    if (parsed.name) { setName(parsed.name); filled.push("name"); }
+    if (parsed.category) { setCategory(parsed.category); filled.push("category"); }
+    if (parsed.strength) { setStrength(parsed.strength); filled.push("strength"); }
+    if (parsed.difficulty) { setDifficulty(parsed.difficulty); filled.push("difficulty"); }
+    if (parsed.glass) { setGlass(parsed.glass); filled.push("glass"); }
+    if (parsed.description) { setDescription(parsed.description); filled.push("description"); }
+    if (parsed.garnish) { setGarnish(parsed.garnish); filled.push("garnish"); }
+    if (parsed.ingredients.length) {
+      setIngredients(parsed.ingredients);
+      filled.push(`${parsed.ingredients.length} ${parsed.ingredients.length === 1 ? "ingredient" : "ingredients"}`);
+    }
+    if (parsed.method.length) {
+      setMethod(parsed.method);
+      filled.push(`${parsed.method.length} ${parsed.method.length === 1 ? "step" : "steps"}`);
+    }
+
+    if (filled.length === 0) {
+      setPasteMessage("Couldn\u2019t find a recipe in that text. Try pasting the name, the ingredients and the method.");
+      return;
+    }
+    setError("");
+    setPasteText("");
+    setPasteOpen(false);
+    setPasteMessage(`Filled in: ${filled.join(", ")}. Please check everything, then click Save.`);
+  };
 
   const updateIngredient = (idx: number, field: keyof Ingredient, value: string) =>
     setIngredients((prev) => prev.map((ing, i) => (i === idx ? { ...ing, [field]: value } : ing)));
@@ -95,6 +130,56 @@ export default function AddDrinkModal({ onClose, onSave, editDrink }: AddDrinkMo
             </svg>
           </button>
         </div>
+
+        {/* Paste a recipe (new recipes only) */}
+        {!isEdit && (
+          <div className="mb-4">
+            <button
+              type="button"
+              onClick={() => setPasteOpen((open) => !open)}
+              aria-expanded={pasteOpen}
+              className="flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold"
+              style={{ borderColor: "var(--border-strong)", color: "var(--text)", background: "var(--panel-3)" }}
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 4h6v3H9zM7 6H5v14h14V6h-2" />
+              </svg>
+              Paste a recipe
+            </button>
+
+            {pasteOpen && (
+              <div className="mt-3 flex flex-col gap-2">
+                <textarea
+                  value={pasteText}
+                  onChange={(e) => setPasteText(e.target.value)}
+                  rows={6}
+                  autoFocus
+                  aria-label="Recipe text to paste"
+                  placeholder={"Paste a recipe here — for example one a friend sent you.\nName, ingredients and method are filled in for you."}
+                  className="rounded-lg px-3 py-2 text-sm"
+                  style={inputStyle}
+                />
+                <div>
+                  <button
+                    type="button"
+                    onClick={handleFillFromPaste}
+                    disabled={!pasteText.trim()}
+                    className="rounded-full px-4 py-2 text-sm font-semibold disabled:opacity-40"
+                    style={{ background: "var(--accent)", color: "var(--accent-contrast)" }}
+                  >
+                    Fill the form
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {pasteMessage && (
+              <p role="status" className="mt-2 text-xs" style={{ color: "var(--text-muted)" }}>
+                {pasteMessage}
+              </p>
+            )}
+          </div>
+        )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           {/* Name */}
