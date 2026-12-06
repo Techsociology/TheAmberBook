@@ -37,12 +37,14 @@ export default function App() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [editDrink, setEditDrink] = useState<Drink | null>(null);
   const [surpriseId, setSurpriseId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; error?: boolean; action?: { label: string; run: () => void } } | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
-  const showNotice = (text: string, error = false) => {
-    setNotice({ text, error });
-    setTimeout(() => setNotice(null), 5000);
+  const showNotice = (text: string, error = false, action?: { label: string; run: () => void }) => {
+    if (noticeTimer.current) clearTimeout(noticeTimer.current); // an older notice must not hide this one early
+    setNotice({ text, error, action });
+    noticeTimer.current = setTimeout(() => setNotice(null), 5000);
   };
 
   const allDrinks = useMemo(() => [...customDrinks, ...DRINKS], [customDrinks]);
@@ -90,12 +92,27 @@ export default function App() {
   };
 
   const handleDeleteDrink = (id: string) => {
+    const index = customDrinks.findIndex((d) => d.id === id);
+    if (index === -1) return;
+    // Remember everything that goes with the recipe, so Undo can bring it all back.
+    const deleted = customDrinks[index];
+    const wasFavorite = favorites.includes(id);
+    const note = notes[id];
+
     setCustomDrinks((prev) => prev.filter((d) => d.id !== id));
     setFavorites((prev) => prev.filter((f) => f !== id));
     setNotes((prev) => {
       const { [id]: _removed, ...rest } = prev;
       return rest;
     });
+
+    const undo = () => {
+      setCustomDrinks((prev) => (prev.some((d) => d.id === id) ? prev : [...prev.slice(0, index), deleted, ...prev.slice(index)]));
+      if (wasFavorite) setFavorites((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      if (note) setNotes((prev) => (prev[id] ? prev : { ...prev, [id]: note }));
+      showNotice(`Restored \u201c${deleted.name}\u201d.`);
+    };
+    showNotice(`Deleted \u201c${deleted.name}\u201d.`, false, { label: "Undo", run: undo });
   };
 
   const handleNoteChange = (id: string, text: string) => {
@@ -469,14 +486,19 @@ export default function App() {
       {notice && (
         <div
           role="status"
-          className="fixed bottom-6 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-full border px-5 py-3 text-sm font-semibold shadow-lg"
+          className="fixed bottom-6 left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-3 rounded-full border px-5 py-3 text-sm font-semibold shadow-lg"
           style={{
             background: "var(--panel-2)",
             borderColor: notice.error ? "var(--danger)" : "var(--border-strong)",
             color: "var(--text)",
           }}
         >
-          {notice.text}
+          <span>{notice.text}</span>
+          {notice.action && (
+            <button onClick={notice.action.run} className="font-bold underline" style={{ color: "var(--accent)" }}>
+              {notice.action.label}
+            </button>
+          )}
         </div>
       )}
     </div>

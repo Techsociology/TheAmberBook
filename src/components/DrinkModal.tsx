@@ -118,11 +118,10 @@ export default function DrinkModal({
     else if (outcome === "failed") flash("share", false);
   };
 
+  // No confirmation dialog: the app shows an Undo message after deleting.
   const handleDelete = () => {
-    if (window.confirm(`Delete "${drink.name}"? This can't be undone.`)) {
-      onDelete(drink.id);
-      onClose();
-    }
+    onDelete(drink.id);
+    onClose();
   };
 
   return (
