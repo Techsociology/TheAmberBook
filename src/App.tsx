@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { DRINKS } from "./data/drinks";
 import type { Category, Drink, Strength } from "./types";
 import { useAndroidBackButton } from "./hooks/useAndroidBackButton";
 import { useLocalStorage } from "./hooks/useLocalStorage";
+import { useTheme } from "./hooks/useTheme";
 import DrinkCard from "./components/DrinkCard";
 import DrinkModal from "./components/DrinkModal";
 import AddDrinkModal from "./components/AddDrinkModal";
@@ -16,15 +17,10 @@ const CATEGORY_FILTERS: (Category | "All")[] = ["All", ...CATEGORIES];
 const STRENGTH_FILTERS: (Strength | "All")[] = ["All", ...STRENGTHS];
 
 export default function App() {
-  const [theme, setTheme] = useLocalStorage<"dark" | "light">("amber-book-theme", "dark");
+  const { theme, mode: themeMode, cycleMode: cycleTheme } = useTheme();
   const [favorites, setFavorites] = useLocalStorage<string[]>("amber-book-favorites", []);
   const [customDrinks, setCustomDrinks] = useLocalStorage<Drink[]>("amber-book-custom-drinks", []);
   const [notes, setNotes] = useLocalStorage<Record<string, string>>("amber-book-notes", {});
-
-  // Sync theme to <html> so body CSS variables (background, etc.) update correctly
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-  }, [theme]);
 
   const [storedSort, setStoredSort] = useLocalStorage<SortKey>("amber-book-sort", "default");
   const sortKey: SortKey = SORT_OPTIONS.some((o) => o.value === storedSort) ? storedSort : "default";
@@ -75,7 +71,6 @@ export default function App() {
     setFavorites((prev) => (prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id]));
   };
 
-  const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
 
   const handleSurprise = () => {
     const pool = filtered.length > 0 ? filtered : allDrinks;
@@ -288,12 +283,19 @@ export default function App() {
                 }}
               />
               <button
-                onClick={toggleTheme}
-                aria-label="Toggle theme"
+                onClick={cycleTheme}
+                aria-label={`Theme: ${themeMode === "auto" ? `Auto (${theme}, follows your device)` : themeMode}. Click to change.`}
+                title={themeMode === "auto" ? "Theme: Auto (follows your device)" : `Theme: ${themeMode}`}
+                data-theme-mode={themeMode}
                 className="flex h-11 w-11 items-center justify-center rounded-full border transition-transform hover:scale-105 active:scale-95"
                 style={{ borderColor: "var(--border-strong)", color: "var(--accent)", background: "var(--panel-2)" }}
               >
-                {theme === "dark" ? (
+                {themeMode === "auto" ? (
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2}>
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" />
+                  </svg>
+                ) : themeMode === "light" ? (
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2}>
                     <circle cx="12" cy="12" r="4" />
                     <path strokeLinecap="round" d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
