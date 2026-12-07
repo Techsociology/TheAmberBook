@@ -1,14 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import type { Category, Difficulty, Drink, GlassType, Ingredient, Strength } from "../types";
 import GlassIcon from "./GlassIcon";
 import { CATEGORIES, STRENGTHS, DIFFICULTIES, GLASSES, DIFFICULTY_COLOR } from "../constants";
+import { normalizeName } from "../names";
 import { parseRecipeText } from "../parseRecipe";
 
 interface AddDrinkModalProps {
   onClose: () => void;
   onSave: (drink: Drink) => void;
   editDrink?: Drink; // when set, we're editing an existing drink
+  /** Every recipe in the book, used to warn about duplicate names. */
+  existingDrinks: Drink[];
 }
 
 const inputStyle: CSSProperties = {
@@ -17,7 +20,7 @@ const inputStyle: CSSProperties = {
   color: "var(--text)",
 };
 
-export default function AddDrinkModal({ onClose, onSave, editDrink }: AddDrinkModalProps) {
+export default function AddDrinkModal({ onClose, onSave, editDrink, existingDrinks }: AddDrinkModalProps) {
   const isEdit = !!editDrink;
 
   const [name, setName] = useState(editDrink?.name ?? "");
@@ -31,6 +34,12 @@ export default function AddDrinkModal({ onClose, onSave, editDrink }: AddDrinkMo
   const [ingredients, setIngredients] = useState<Ingredient[]>(editDrink?.ingredients ?? [{ amount: "", item: "" }]);
   const [method, setMethod] = useState<string[]>(editDrink?.method ?? [""]);
   const [error, setError] = useState("");
+
+  // Duplicate-name warning: a recipe with the same name (ignoring case, accents and punctuation) already exists.
+  const nameKey = normalizeName(name);
+  const duplicate = nameKey ? existingDrinks.find((d) => d.id !== editDrink?.id && normalizeName(d.name) === nameKey) : undefined;
+  const [confirmedDuplicate, setConfirmedDuplicate] = useState(false);
+  useEffect(() => setConfirmedDuplicate(false), [nameKey]);
 
   // "Paste a recipe": read a pasted text and fill in the form (nothing is saved until the user clicks Save).
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -79,6 +88,12 @@ export default function AddDrinkModal({ onClose, onSave, editDrink }: AddDrinkMo
     if (!name.trim()) { setError("Give your drink a name."); return; }
     if (cleanIngredients.length === 0) { setError("Add at least one ingredient."); return; }
     if (cleanMethod.length === 0) { setError("Add at least one method step."); return; }
+    if (duplicate && !confirmedDuplicate) {
+      // First click: warn. Saving again with the same name is allowed ("Save anyway").
+      setError("");
+      setConfirmedDuplicate(true);
+      return;
+    }
 
     const tags = tagsInput.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
     const drink: Drink = {
@@ -185,8 +200,14 @@ export default function AddDrinkModal({ onClose, onSave, editDrink }: AddDrinkMo
           {/* Name */}
           <label className="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wide sm:col-span-2" style={{ color: "var(--text-faint)" }}>
             Drink name
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Smoky Amber Fizz" className="rounded-lg px-3 py-2 text-sm font-normal normal-case" style={inputStyle} />
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Smoky Amber Fizz" aria-describedby={duplicate ? "duplicate-name-warning" : undefined} className="rounded-lg px-3 py-2 text-sm font-normal normal-case" style={inputStyle} />
           </label>
+          {duplicate && (
+            <p id="duplicate-name-warning" role="status" className="-mt-2 text-xs sm:col-span-2" style={{ color: confirmedDuplicate ? "var(--danger)" : "var(--accent)" }}>
+              {duplicate.custom ? "You already have a recipe called" : "There is already a built-in recipe called"} “{duplicate.name}”.
+              {confirmedDuplicate ? " Click “Save anyway” to add it with the same name, or change the name." : " Use a different name, or save it anyway."}
+            </p>
+          )}
 
           {/* Category */}
           <label className="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-faint)" }}>
@@ -317,7 +338,7 @@ export default function AddDrinkModal({ onClose, onSave, editDrink }: AddDrinkMo
             Cancel
           </button>
           <button type="submit" className="rounded-full px-5 py-2 text-sm font-semibold shadow" style={{ background: "var(--accent)", color: "var(--accent-contrast)" }}>
-            {isEdit ? "Save Changes" : "Save Recipe"}
+            {duplicate && confirmedDuplicate ? "Save anyway" : isEdit ? "Save Changes" : "Save Recipe"}
           </button>
         </div>
       </form>

@@ -474,13 +474,14 @@ export default function App() {
         onDelete={handleDeleteDrink}
       />
 
-      {showAddModal && <AddDrinkModal onClose={() => setShowAddModal(false)} onSave={handleSaveDrink} />}
+      {showAddModal && <AddDrinkModal onClose={() => setShowAddModal(false)} onSave={handleSaveDrink} existingDrinks={allDrinks} />}
 
       {editDrink && (
         <AddDrinkModal
           onClose={() => setEditDrink(null)}
           onSave={handleSaveEdit}
           editDrink={editDrink}
+          existingDrinks={allDrinks}
         />
       )}
       {notice && (
