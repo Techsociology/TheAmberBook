@@ -49,14 +49,33 @@ function formatNumber(n: number): string {
   return n.toFixed(2).replace(/\.?0+$/, "");
 }
 
+// Unit words that change when there is more than one ("1 splash" -> "2 splashes"). Abbreviations (oz, ml, tsp...) never change.
+const COUNTABLE_UNITS = new Set([
+  "splash", "dash", "pinch", "slice", "wedge", "leaf", "sprig", "drop", "cup", "part", "cube", "shot", "jigger", "piece",
+  "teaspoon", "tablespoon", "ounce", "litre", "liter", "bar spoon", "barspoon",
+]);
+
+function pluralize(unit: string): string {
+  if (unit.toLowerCase() === "leaf") return unit.slice(0, -1) + "ves";
+  return /(sh|ch)$/i.test(unit) ? unit + "es" : unit + "s";
+}
+
 /** Scales the leading quantity (or range) of an amount: "1 1/2 oz" x2 -> "3 oz", "2-3 dashes" x2 -> "4-6 dashes". */
 function scaleAmount(amount: string, multiplier: number): string {
   if (multiplier === 1) return amount;
   const match = amount.match(QUANTITY);
   if (!match) return amount; // "Pinch", "Top", ...
   const [whole, from, separator, to] = match;
-  const scaled = formatNumber(parseNumber(from) * multiplier) + (to ? separator + formatNumber(parseNumber(to) * multiplier) : "");
-  return scaled + amount.slice(whole.length);
+  const largest = parseNumber(to ?? from) * multiplier;
+  const scaled = formatNumber(parseNumber(from) * multiplier) + (to ? separator + formatNumber(largest) : "");
+
+  // More than one: "1 splash" x2 -> "2 splashes", "1 cup" x2 -> "2 cups" ("1/2 cup" x2 stays "1 cup").
+  let rest = amount.slice(whole.length);
+  const unit = rest.match(/^(\s+)(bar\s?spoon|[A-Za-z]+)\b/i);
+  if (largest > 1 && unit && COUNTABLE_UNITS.has(unit[2].toLowerCase())) {
+    rest = unit[1] + pluralize(unit[2]) + rest.slice(unit[0].length);
+  }
+  return scaled + rest;
 }
 
 export default function DrinkModal({
