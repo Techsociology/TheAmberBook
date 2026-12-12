@@ -8,7 +8,7 @@
 ![Vite](https://img.shields.io/badge/Vite-7-646cff?logo=vite&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-41-47848f?logo=electron&logoColor=white)
 
-48 classic and modern cocktails — plus mocktails — with custom SVG glassware icons, full search and filtering, a favorites shelf, a "Surprise Me" shuffle, serving scaling, and the ability to add, edit, and delete your own house recipes. Everything persists to `localStorage`. Ships as a single-file web app **or** a native desktop executable via Electron.
+48 classic and modern cocktails — plus mocktails — with custom SVG glassware icons, full search and filtering, a favorites shelf, a "Surprise Me" shuffle, serving scaling, and the ability to add, edit, and delete your own house recipes. Everything persists to `localStorage`; if saved data ever turns out to be damaged, the app starts clean instead of crashing (your damaged recipes are kept under a `.corrupt` key so they can be recovered). Ships as a single-file web app **or** a native desktop executable via Electron.
 
 <p align="center">
   <img src="./pictures/TheAmberBook-01-dark.png" width="600" />
@@ -107,7 +107,7 @@ Tests live in [`tests/`](./tests) and run on Vitest, with jsdom and Testing Libr
 - `tests/unit/` — pure logic: serving scaling, search, sorting, name matching, filtering, backup import/export, sharing, the paste-a-recipe parser, recipe text export, the Android back button, and a data check that every built-in recipe is complete and valid
 - `tests/components/` — the add / edit form, the recipe window and the recipe card
 - `tests/app/` — whole-app flows: favorites and filters, delete and undo, backup import/export, adding and editing recipes, the Android back button
-- `tests/persistence.test.tsx` — what is saved to and restored from localStorage, and the theme
+- `tests/persistence.test.tsx` — what is saved to and restored from localStorage, damaged saved data, and the theme
 
 The `Tests` GitHub workflow runs the type check and tests on every push to `main`/`dev` and on every pull request.
 
@@ -125,9 +125,10 @@ src/
   data/
     drinks.ts             Built-in recipe database (48 drinks)
   hooks/
-    useLocalStorage.ts    Persisted-state hook
+    useLocalStorage.ts    Persisted-state hook (validates what it reads)
   filter.ts               Search / category / strength / tag / favorites filtering + sorting
   scale.ts                Serving-multiplier maths (used by DrinkModal)
+  storage.ts              Shape checks for data read back from localStorage
   types.ts                Shared TypeScript types (Drink, Difficulty, …)
   App.tsx                 Main app — search, filters, layout
   index.css               CSS custom properties theme (dark & light)

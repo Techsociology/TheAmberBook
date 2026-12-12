@@ -7,8 +7,8 @@ Thanks for wanting to help! Contributions of all kinds are welcome — new recip
 ## Getting set up
 
 ```bash
-git clone https://github.com/your-username/the-amber-book.git
-cd the-amber-book
+git clone https://github.com/Techsociology/TheAmberBook.git
+cd TheAmberBook
 npm install
 npm run dev
 ```
@@ -80,7 +80,7 @@ Open an issue describing what you'd like and why it fits the project. For large 
 - **Run the tests** — `npm test` and `npm run typecheck` must pass. If you change logic in `src/` (scaling, search, filtering, parsing, backup), add or update a test in `tests/`; a new recipe is covered automatically by `tests/unit/drinks.test.ts`
 - **Test manually** — open the app, confirm your change works in both light and dark mode
 
-Common commit types: `feat`, `fix`, `docs`, `style`, `refactor`, `chore`
+Common commit types: `feat`, `fix`, `docs`, `style`, `refactor`, `chore`, `CI` 
 
 ---
 
