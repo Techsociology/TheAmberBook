@@ -82,7 +82,7 @@ The same web build also runs on Android through [Capacitor](https://capacitorjs.
 1. Open the repo's **Actions** tab, choose **Build The Amber Book** and click **Run workflow** (enter a version).
 2. When it finishes, download the APK from the run's **Artifacts** section (it is also attached to the `v<version>` release) and install it on your phone (you may need to allow installs from unknown sources).
 
-By default the APK is signed with a temporary debug key, which means **a later build can't update an earlier one** — Android makes you uninstall first, which erases the app's data (use **Export** before that). To get updatable builds, sign every build with your own key:
+Without the secrets below the APK is signed with a temporary debug key (the workflow shows a warning and adds `_debug` to the file name), which means **a later build can't update an earlier one** — Android makes you uninstall first, which erases the app's data (use **Export** before that). To get updatable builds, sign every build with your own key:
 
 ```bash
 keytool -genkeypair -v -storetype PKCS12 -keystore amberbook.jks -alias amberbook -keyalg RSA -keysize 2048 -validity 10000

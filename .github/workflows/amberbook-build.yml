@@ -175,6 +175,10 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew assembleRelease -PappVersionName="${{ inputs.version }}" -PappVersionCode="${{ github.run_number }}"
 
+      - name: Warn that the APK is debug-signed
+        if: matrix.platform == 'android' && env.ANDROID_KEYSTORE_BASE64 == ''
+        run: echo "::warning title=Debug-signed APK::ANDROID_KEYSTORE_BASE64 is not set, so this APK uses a temporary debug key and cannot update an installed copy. See README > Android."
+
       - name: Build debug APK (no signing secrets set)
         if: matrix.platform == 'android' && env.ANDROID_KEYSTORE_BASE64 == ''
         working-directory: android
@@ -188,8 +192,9 @@ jobs:
             SRC="android/app/build/outputs/apk/release/app-release.apk"
           else
             SRC="android/app/build/outputs/apk/debug/app-debug.apk"
+            SUFFIX="_debug"
           fi
-          OUT="TheAmberBook_android_${{ inputs.version }}.apk"
+          OUT="TheAmberBook_android_${{ inputs.version }}${SUFFIX}.apk"
           cp "$SRC" "$OUT"
           echo "APK_FILE=$OUT" >> "$GITHUB_ENV"
           ls -lh "$OUT"
