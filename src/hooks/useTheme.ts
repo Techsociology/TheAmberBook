@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocalStorage } from "./useLocalStorage";
+import { useLocalStorage, type Checked } from "./useLocalStorage";
 
 export type Theme = "dark" | "light";
 /** "auto" follows the device's light/dark setting. */
@@ -21,9 +21,12 @@ function legacyChoice(): Theme | null {
   }
 }
 
+/** A saved choice must be "light", "dark" or null (auto); anything else is ignored. */
+const asChoice = (raw: unknown): Checked<Theme | null> => (raw === null || raw === "light" || raw === "dark" ? { value: raw, clean: true } : null);
+
 /** The theme in use, following the device unless the user picked light or dark. Click order: auto, light, dark. */
 export function useTheme() {
-  const [choice, setChoice] = useLocalStorage<Theme | null>("amber-book-theme-choice", legacyChoice());
+  const [choice, setChoice] = useLocalStorage<Theme | null>("amber-book-theme-choice", legacyChoice(), { validate: asChoice });
   const [system, setSystem] = useState<Theme>(systemTheme);
 
   useEffect(() => {

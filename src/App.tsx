@@ -10,6 +10,7 @@ import AddDrinkModal from "./components/AddDrinkModal";
 import GlassIcon from "./components/GlassIcon";
 import { CATEGORIES, NOTE_MAX_LENGTH, SORT_OPTIONS, STRENGTHS, type SortKey } from "./constants";
 import { filterDrinks } from "./filter";
+import { asDrinks, asNotes, asStringList } from "./storage";
 import { downloadBackup, isNativeApp, readBackup } from "./backup";
 
 const CATEGORY_FILTERS: (Category | "All")[] = ["All", ...CATEGORIES];
@@ -17,9 +18,9 @@ const STRENGTH_FILTERS: (Strength | "All")[] = ["All", ...STRENGTHS];
 
 export default function App() {
   const { theme, mode: themeMode, cycleMode: cycleTheme } = useTheme();
-  const [favorites, setFavorites] = useLocalStorage<string[]>("amber-book-favorites", []);
-  const [customDrinks, setCustomDrinks] = useLocalStorage<Drink[]>("amber-book-custom-drinks", []);
-  const [notes, setNotes] = useLocalStorage<Record<string, string>>("amber-book-notes", {});
+  const [favorites, setFavorites] = useLocalStorage<string[]>("amber-book-favorites", [], { validate: asStringList });
+  const [customDrinks, setCustomDrinks] = useLocalStorage<Drink[]>("amber-book-custom-drinks", [], { validate: asDrinks, keepCorrupt: true });
+  const [notes, setNotes] = useLocalStorage<Record<string, string>>("amber-book-notes", {}, { validate: asNotes });
 
   const [storedSort, setStoredSort] = useLocalStorage<SortKey>("amber-book-sort", "default");
   const sortKey: SortKey = SORT_OPTIONS.some((o) => o.value === storedSort) ? storedSort : "default";

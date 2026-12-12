@@ -59,7 +59,7 @@ export async function downloadBackup(
 }
 
 /** Returns a clean Drink if `raw` has the right shape, otherwise null. Unknown fields are dropped. */
-function toDrink(raw: unknown): Drink | null {
+export function toDrink(raw: unknown): Drink | null {
   if (!raw || typeof raw !== "object") return null;
   const d = raw as Record<string, unknown>;
   if (!isString(d.id) || !d.id.trim() || !isString(d.name) || !d.name.trim()) return null;

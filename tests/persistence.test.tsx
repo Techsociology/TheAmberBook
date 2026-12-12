@@ -64,6 +64,36 @@ describe("useLocalStorage", () => {
     expect(result.current[0]).toBe(5);
   });
 
+  describe("validation", () => {
+    const onlyNumbers = (raw: unknown) => (Array.isArray(raw) ? { value: raw.filter((x): x is number => typeof x === "number"), clean: raw.every((x) => typeof x === "number") } : null);
+
+    it("uses the cleaned value", () => {
+      localStorage.setItem("k", JSON.stringify([1, "two", 3]));
+      const { result } = renderHook(() => useLocalStorage<number[]>("k", [], { validate: onlyNumbers }));
+      expect(result.current[0]).toEqual([1, 3]);
+    });
+
+    it("falls back to the initial value when the validator rejects the data", () => {
+      localStorage.setItem("k", JSON.stringify({ not: "a list" }));
+      const { result } = renderHook(() => useLocalStorage<number[]>("k", [9], { validate: onlyNumbers }));
+      expect(result.current[0]).toEqual([9]);
+    });
+
+    it("returns saved data unchanged when there is no validator", () => {
+      localStorage.setItem("k", JSON.stringify({ a: 1 }));
+      expect(renderHook(() => useLocalStorage("k", {})).result.current[0]).toEqual({ a: 1 });
+    });
+
+    it("keeps a copy of unusable text only when asked to", () => {
+      localStorage.setItem("a", "{oops");
+      localStorage.setItem("b", "{oops");
+      renderHook(() => useLocalStorage("a", 0, { keepCorrupt: true }));
+      renderHook(() => useLocalStorage("b", 0));
+      expect(localStorage.getItem("a.corrupt")).toBe("{oops");
+      expect(localStorage.getItem("b.corrupt")).toBeNull();
+    });
+  });
+
   it("keeps different keys apart", () => {
     const a = renderHook(() => useLocalStorage("a", 1));
     renderHook(() => useLocalStorage("b", 2));
@@ -312,10 +342,132 @@ describe("the app saves and restores what the user did", () => {
       expect(favoritesPill().textContent).toContain("(1)");
       expect(localStorage.getItem(KEYS.favorites)).toBeNull();
     });
+  });
 
-    // Not covered by the app today: valid JSON of the wrong shape (for example `null`, saved by another
-    // program) makes `[...customDrinks, ...DRINKS]` throw and the page goes blank.
-    it.todo("opens normally when storage holds valid JSON of the wrong shape");
+  describe("saved data of the wrong shape", () => {
+    const wrong = [
+      ["null", "null"],
+      ["an object", '{"name":"My Sour"}'],
+      ["a string", '"text"'],
+      ["a number", "5"],
+    ] as const;
+    const goodA = makeDrink({ id: "custom-a", name: "Good A" });
+    const goodB = makeDrink({ id: "custom-b", name: "Good B" });
+
+    it.each(wrong)("opens normally when the custom recipes are %s", (_label, raw) => {
+      localStorage.setItem(KEYS.drinks, raw);
+      renderApp();
+      expect(foundCount()).toBe(DRINKS.length);
+      expect(readStored(KEYS.drinks)).toEqual([]); // replaced by a valid empty list
+    });
+
+    it.each(wrong)("opens normally when the favorites are %s", (_label, raw) => {
+      localStorage.setItem(KEYS.favorites, raw);
+      renderApp();
+      expect(favoritesPill().textContent).toContain("(0)");
+    });
+
+    // An object of text is a valid set of notes, so for notes the wrong shapes are a list, text and a number.
+    const wrongNotes = wrong.filter(([label]) => label !== "an object");
+
+    it.each([...wrongNotes, ["a list", '["note"]'] as const])("opens normally when the notes are %s, and notes can still be written", async (_label, raw) => {
+      localStorage.setItem(KEYS.notes, raw);
+      const { user } = renderApp();
+      await openRecipe(user, first.name);
+      expect((screen.getByLabelText(`My notes for ${first.name}`) as HTMLTextAreaElement).value).toBe("");
+      await user.type(screen.getByLabelText(`My notes for ${first.name}`), "ok");
+      expect(readStored(KEYS.notes)).toEqual({ [first.id]: "ok" });
+    });
+
+    it("keeps the good recipes and drops only the broken ones", () => {
+      localStorage.setItem(KEYS.drinks, JSON.stringify([goodA, { name: "no ingredients" }, null, "text", goodB, { ...goodA, name: "Repeated id" }]));
+      renderApp();
+      expect(cardNames()).toEqual(expect.arrayContaining(["Good A", "Good B"]));
+      expect(cardNames()).not.toContain("Repeated id");
+      expect(foundCount()).toBe(DRINKS.length + 2);
+      expect(readStored<Drink[]>(KEYS.drinks)?.map((d) => d.id)).toEqual(["custom-a", "custom-b"]);
+    });
+
+    it("only checks the structure: unusual but complete recipes are kept", () => {
+      const odd = makeDrink({ id: "custom-odd", name: "M", description: "", tags: [], garnish: undefined, method: [], ingredients: [] });
+      seedStorage({ drinks: [odd] });
+      renderApp();
+      expect(cardNames()).toContain("M");
+      expect(readStored<Drink[]>(KEYS.drinks)).toEqual([odd]);
+    });
+
+    it("keeps the text entries of a favorites list that has other things in it", () => {
+      localStorage.setItem(KEYS.favorites, JSON.stringify(["a", 5, null, "b", { x: 1 }]));
+      renderApp();
+      expect(readStored(KEYS.favorites)).toEqual(["a", "b"]);
+    });
+
+    it("keeps the text notes of a notes object that has other things in it", () => {
+      localStorage.setItem(KEYS.notes, JSON.stringify({ ok: "kept", bad: 5, worse: { x: 1 } }));
+      renderApp();
+      expect(readStored(KEYS.notes)).toEqual({ ok: "kept" });
+    });
+
+    it("ignores a theme choice that is not light, dark or empty", () => {
+      mockMatchMedia(true);
+      localStorage.setItem(KEYS.theme, JSON.stringify("purple"));
+      renderApp();
+      expect(themeButton().getAttribute("data-theme-mode")).toBe("auto");
+      expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    });
+  });
+
+  describe("copy of unusable recipe data (.corrupt)", () => {
+    const slot = `${KEYS.drinks}.corrupt`;
+    const good = makeDrink({ id: "custom-good", name: "Keeper" });
+
+    it("is made from text that is not valid JSON", () => {
+      localStorage.setItem(KEYS.drinks, '[{"id":"custom-1","name":"My So');
+      renderApp();
+      expect(localStorage.getItem(slot)).toBe('[{"id":"custom-1","name":"My So');
+    });
+
+    it("is made from valid JSON of the wrong shape", () => {
+      localStorage.setItem(KEYS.drinks, "null");
+      renderApp();
+      expect(localStorage.getItem(slot)).toBe("null");
+    });
+
+    it("holds the whole original when only some recipes had to be dropped", () => {
+      const original = JSON.stringify([good, { name: "broken" }]);
+      localStorage.setItem(KEYS.drinks, original);
+      renderApp();
+      expect(cardNames()).toContain("Keeper");
+      expect(localStorage.getItem(slot)).toBe(original);
+    });
+
+    it("is not made when everything is fine", () => {
+      seedStorage({ drinks: [good] });
+      renderApp();
+      expect(localStorage.getItem(slot)).toBeNull();
+    });
+
+    it("keeps the first copy instead of replacing it", () => {
+      localStorage.setItem(slot, "first copy");
+      localStorage.setItem(KEYS.drinks, "null");
+      renderApp();
+      expect(localStorage.getItem(slot)).toBe("first copy");
+    });
+
+    it("is only made for recipes, not for favorites or notes", () => {
+      localStorage.setItem(KEYS.favorites, "null");
+      localStorage.setItem(KEYS.notes, "{broken");
+      renderApp();
+      expect(localStorage.getItem(`${KEYS.favorites}.corrupt`)).toBeNull();
+      expect(localStorage.getItem(`${KEYS.notes}.corrupt`)).toBeNull();
+    });
+
+    it("does not stop the app from opening when storage is full", () => {
+      localStorage.setItem(KEYS.drinks, "null");
+      breakStorage("setItem", "QuotaExceededError");
+      renderApp();
+      expect(foundCount()).toBe(DRINKS.length);
+    });
   });
 
   describe("theme button", () => {
