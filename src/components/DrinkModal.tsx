@@ -21,7 +21,7 @@ interface DrinkModalProps {
 
 // A quantity like "2", "3/4", "1 1/2" or "0.5"; ranges like "2-3" are two of them.
 const NUMBER = String.raw`\d+\s+\d+\/\d+|\d+\/\d+|\d*\.?\d+`;
-const QUANTITY = new RegExp(`^(${NUMBER})(?:(\s*[-–]\s*)(${NUMBER}))?`);
+const QUANTITY = new RegExp(String.raw`^(${NUMBER})(?:(\s*[-–]\s*)(${NUMBER}))?`);
 
 function parseNumber(text: string): number {
   return text
