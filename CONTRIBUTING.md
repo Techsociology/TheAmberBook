@@ -77,6 +77,7 @@ Open an issue describing what you'd like and why it fits the project. For large 
 - **One PR per change** — keep it focused
 - **Descriptive commit messages** — use the format `type: short description`, e.g. `feat: add Jungle Bird recipe` or `fix: serving multiplier for fractions`
 - **No breaking changes without discussion** — if your PR changes the `Drink` type or data format, open an issue first
+- **Run the tests** — `npm test` and `npm run typecheck` must pass. If you change logic in `src/` (scaling, search, filtering, parsing, backup), add or update a test in `tests/`; a new recipe is covered automatically by `tests/unit/drinks.test.ts`
 - **Test manually** — open the app, confirm your change works in both light and dark mode
 
 Common commit types: `feat`, `fix`, `docs`, `style`, `refactor`, `chore`

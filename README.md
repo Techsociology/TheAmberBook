@@ -94,6 +94,25 @@ Then add these four **repository secrets** (Settings → Secrets and variables �
 
 To build locally instead: `npm install`, `npm run build`, `npx cap sync android`, then open the `android/` folder in Android Studio.
 
+## 🧪 Tests
+
+```bash
+npm test            # run the whole suite once (Vitest)
+npm run test:watch  # re-run on save
+npm run typecheck   # tsc --noEmit
+```
+
+Tests live in [`tests/`](./tests) and run on Vitest, with jsdom and Testing Library for the UI:
+
+- `tests/unit/` — pure logic: serving scaling, search, sorting, name matching, filtering, backup import/export, sharing, the paste-a-recipe parser, recipe text export, the Android back button, and a data check that every built-in recipe is complete and valid
+- `tests/components/` — the add / edit form, the recipe window and the recipe card
+- `tests/app/` — whole-app flows: favorites and filters, delete and undo, backup import/export, adding and editing recipes, the Android back button
+- `tests/persistence.test.tsx` — what is saved to and restored from localStorage, and the theme
+
+The `Tests` GitHub workflow runs the type check and tests on every push to `main`/`dev` and on every pull request.
+
+---
+
 ## 🗂️ Project structure
 
 ```
@@ -107,6 +126,8 @@ src/
     drinks.ts             Built-in recipe database (48 drinks)
   hooks/
     useLocalStorage.ts    Persisted-state hook
+  filter.ts               Search / category / strength / tag / favorites filtering + sorting
+  scale.ts                Serving-multiplier maths (used by DrinkModal)
   types.ts                Shared TypeScript types (Drink, Difficulty, …)
   App.tsx                 Main app — search, filters, layout
   index.css               CSS custom properties theme (dark & light)
@@ -115,6 +136,8 @@ electron/
   package.json            Electron app manifest
   icon.png                App icon (256 × 256)
 vite.config.ts            Vite config — react + tailwind + singlefile plugins
+vitest.config.ts          Test runner config
+tests/                    Unit, component and app tests (*.test.ts, *.test.tsx)
 linux-build.sh            Linux executable builder
 make_image.bat            Windows app-folder builder
 installer.nsi             NSIS Windows installer script
