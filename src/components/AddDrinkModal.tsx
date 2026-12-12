@@ -83,7 +83,9 @@ export default function AddDrinkModal({ onClose, onSave, editDrink, existingDrin
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const cleanIngredients = ingredients.filter((i) => i.item.trim());
+    const cleanIngredients = ingredients
+      .map((i) => ({ amount: i.amount.trim(), item: i.item.trim() }))
+      .filter((i) => i.item);
     const cleanMethod = method.map((s) => s.trim()).filter(Boolean);
     if (!name.trim()) { setError("Give your drink a name."); return; }
     if (cleanIngredients.length === 0) { setError("Add at least one ingredient."); return; }
