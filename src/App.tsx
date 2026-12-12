@@ -9,8 +9,7 @@ import DrinkModal from "./components/DrinkModal";
 import AddDrinkModal from "./components/AddDrinkModal";
 import GlassIcon from "./components/GlassIcon";
 import { CATEGORIES, NOTE_MAX_LENGTH, SORT_OPTIONS, STRENGTHS, type SortKey } from "./constants";
-import { matchesSearch, parseSearch } from "./search";
-import { sortDrinks } from "./sort";
+import { filterDrinks } from "./filter";
 import { downloadBackup, isNativeApp, readBackup } from "./backup";
 
 const CATEGORY_FILTERS: (Category | "All")[] = ["All", ...CATEGORIES];
@@ -45,18 +44,10 @@ export default function App() {
 
   const allDrinks = useMemo(() => [...customDrinks, ...DRINKS], [customDrinks]);
 
-  const filtered = useMemo(() => {
-    const terms = parseSearch(search);
-    const matches = allDrinks.filter((d) => {
-      if (category !== "All" && d.category !== category) return false;
-      if (strength !== "All" && d.strength !== strength) return false;
-      if (showFavoritesOnly && !favorites.includes(d.id)) return false;
-      if (tag && !d.tags.includes(tag)) return false;
-      if (!matchesSearch(d, terms)) return false;
-      return true;
-    });
-    return sortDrinks(matches, sortKey);
-  }, [allDrinks, category, strength, showFavoritesOnly, tag, favorites, search, sortKey]);
+  const filtered = useMemo(
+    () => filterDrinks(allDrinks, { search, category, strength, favoritesOnly: showFavoritesOnly, favorites, tag }, sortKey),
+    [allDrinks, category, strength, showFavoritesOnly, tag, favorites, search, sortKey],
+  );
 
   // Android back button: close the top-most open window first (edit form, add form, then the recipe).
   useAndroidBackButton(() => {
