@@ -187,6 +187,7 @@ describe("rejecting incomplete recipes", () => {
     await user.type(steps()[0], "Stir.");
     await user.click(saveButton());
     expect(onSave).toHaveBeenCalledTimes(1);
+    expect(errorText()).toBeNull(); 
   });
 });
 

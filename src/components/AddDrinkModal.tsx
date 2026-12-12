@@ -97,6 +97,7 @@ export default function AddDrinkModal({ onClose, onSave, editDrink, existingDrin
       return;
     }
 
+    setError("");
     const tags = tagsInput.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
     const drink: Drink = {
       id: editDrink?.id ?? `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
