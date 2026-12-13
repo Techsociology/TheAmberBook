@@ -12,6 +12,7 @@ import { CATEGORIES, NOTE_MAX_LENGTH, SORT_OPTIONS, STRENGTHS, type SortKey } fr
 import { filterDrinks } from "./filter";
 import { asDrinks, asNotes, asStringList } from "./storage";
 import { downloadBackup, isNativeApp, readBackup } from "./backup";
+import { versionLabel } from "./version";
 
 const CATEGORY_FILTERS: (Category | "All")[] = ["All", ...CATEGORIES];
 const STRENGTH_FILTERS: (Strength | "All")[] = ["All", ...STRENGTHS];
@@ -453,7 +454,8 @@ export default function App() {
       </main>
 
       <footer className="mx-auto mt-16 max-w-7xl px-5 text-center text-xs sm:px-8" style={{ color: "var(--text-faint)" }}>
-        Crafted for late nights behind the bar 🥃 — {allDrinks.length} recipes and counting. Please drink responsibly.
+        <p>Crafted for late nights behind the bar 🥃 — {allDrinks.length} recipes and counting. Please drink responsibly.</p>
+        <p className="mt-2">The Amber Book {versionLabel()}</p>
       </footer>
 
       <DrinkModal

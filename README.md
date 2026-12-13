@@ -92,6 +92,8 @@ keytool -genkeypair -v -storetype PKCS12 -keystore amberbook.jks -alias amberboo
 
 Then add these four **repository secrets** (Settings → Secrets and variables → Actions): `ANDROID_KEYSTORE_BASE64` (the base64 text), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`amberbook` above) and `ANDROID_KEY_PASSWORD`. Keep the `.jks` file safe and out of git — if you lose it you can't update installed copies.
 
+The version typed into the workflow becomes the app's version: it is shown in the app's footer, and used by the Windows installer and the desktop builds. A local build has version `0.0.0` and the footer says "development build".
+
 To build locally instead: `npm install`, `npm run build`, `npx cap sync android`, then open the `android/` folder in Android Studio.
 
 ## 🧪 Tests
@@ -128,6 +130,8 @@ src/
     useLocalStorage.ts    Persisted-state hook (validates what it reads)
   filter.ts               Search / category / strength / tag / favorites filtering + sorting
   scale.ts                Serving-multiplier maths (used by DrinkModal)
+  version.ts              The app version (set by the release workflow) and its footer label
+  globals.d.ts            Type for the build-time __APP_VERSION__ value
   storage.ts              Shape checks for data read back from localStorage
   types.ts                Shared TypeScript types (Drink, Difficulty, …)
   App.tsx                 Main app — search, filters, layout

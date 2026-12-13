@@ -62,3 +62,6 @@ export async function uploadBackup(user: User, content: unknown, fileName = "bac
   const text = typeof content === "string" ? content : JSON.stringify(content);
   await user.upload(input, new File([text], fileName, { type: "application/json" }));
 }
+
+/** The version line at the bottom of the page. */
+export const versionLine = () => screen.getByText(/^The Amber Book /);

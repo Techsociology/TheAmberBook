@@ -43,6 +43,16 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
 
+      # The version typed above becomes the app's own version (shown in the app's footer and used by
+      # the installer, the packaged desktop app and the update check). Android also gets it below.
+      - name: Set the app version
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          npm version "$VERSION" --no-git-tag-version --allow-same-version --prefix electron
+
       # ---------------------------------------------------------------
       # Windows
       # ---------------------------------------------------------------

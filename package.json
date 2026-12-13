@@ -1,7 +1,7 @@
 {
   "name": "the-amber-book",
   "private": true,
-  "version": "1.0.0",
+  "version": "0.0.0",
   "description": "A dark-wood-and-amber cocktail recipe book — 40+ classics & mocktails, custom glassware icons, favorites, and a Surprise Me shuffle.",
   "type": "module",
   "keywords": [
