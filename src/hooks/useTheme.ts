@@ -3,7 +3,7 @@ import { useLocalStorage, type Checked } from "./useLocalStorage";
 
 export type Theme = "dark" | "light";
 /** "auto" follows the device's light/dark setting. */
-export type ThemeMode = "auto" | Theme;
+type ThemeMode = "auto" | Theme;
 
 const LIGHT_QUERY = "(prefers-color-scheme: light)";
 

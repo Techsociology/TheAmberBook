@@ -91,7 +91,7 @@ export function toDrink(raw: unknown): Drink | null {
   };
 }
 
-export type ImportResult =
+type ImportResult =
   | { ok: true; added: Drink[]; duplicates: number; invalid: number; favorites: string[]; notes: Record<string, string> }
   | { ok: false; error: string };
 

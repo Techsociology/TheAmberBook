@@ -52,7 +52,7 @@ export function slugify(name: string): string {
   return slug || "recipe";
 }
 
-export type ShareOutcome = "shared" | "copied" | "cancelled" | "failed";
+type ShareOutcome = "shared" | "copied" | "cancelled" | "failed";
 
 const wasCancelled = (e: unknown) =>
   (e instanceof DOMException && e.name === "AbortError") || /cancel/i.test(e instanceof Error ? e.message : String(e));

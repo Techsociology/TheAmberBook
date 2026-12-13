@@ -2,7 +2,7 @@ import type { Category, Difficulty, GlassType, Ingredient, Strength } from "./ty
 import { CATEGORIES, DIFFICULTIES, GLASSES, STRENGTHS } from "./constants";
 
 /** Whatever could be read from pasted recipe text. Fields that were not found are left out / empty. */
-export interface ParsedRecipe {
+interface ParsedRecipe {
   name?: string;
   category?: Category;
   glass?: GlassType;
