@@ -12,7 +12,8 @@ import { CATEGORIES, NOTE_MAX_LENGTH, SORT_OPTIONS, STRENGTHS, type SortKey } fr
 import { filterDrinks } from "./filter";
 import { asDrinks, asNotes, asStringList } from "./storage";
 import { downloadBackup, isNativeApp, readBackup } from "./backup";
-import { versionLabel } from "./version";
+import { useUpdateCheck } from "./hooks/useUpdateCheck";
+import { isDevBuild, versionLabel } from "./version";
 
 const CATEGORY_FILTERS: (Category | "All")[] = ["All", ...CATEGORIES];
 const STRENGTH_FILTERS: (Strength | "All")[] = ["All", ...STRENGTHS];
@@ -38,11 +39,15 @@ export default function App() {
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
-  const showNotice = (text: string, error = false, action?: { label: string; run: () => void }) => {
+  const showNotice = (text: string, error = false, action?: { label: string; run: () => void }, duration = 5000) => {
     if (noticeTimer.current) clearTimeout(noticeTimer.current); // an older notice must not hide this one early
     setNotice({ text, error, action });
-    noticeTimer.current = setTimeout(() => setNotice(null), 5000);
+    noticeTimer.current = setTimeout(() => setNotice(null), duration);
   };
+
+  const { enabled: updateCheckOn, setEnabled: setUpdateCheckOn, update } = useUpdateCheck((found) =>
+    showNotice(`Version ${found.version} is available.`, false, { label: "Download", run: () => window.open(found.url, "_blank", "noopener,noreferrer") }, 10000),
+  );
 
   const allDrinks = useMemo(() => [...customDrinks, ...DRINKS], [customDrinks]);
 
@@ -455,7 +460,31 @@ export default function App() {
 
       <footer className="mx-auto mt-16 max-w-7xl px-5 text-center text-xs sm:px-8" style={{ color: "var(--text-faint)" }}>
         <p>Crafted for late nights behind the bar 🥃 — {allDrinks.length} recipes and counting. Please drink responsibly.</p>
-        <p className="mt-2">The Amber Book {versionLabel()}</p>
+        <p className="mt-2">
+          The Amber Book {versionLabel()}
+          {update && (
+            <>
+              {" · "}
+              <a href={update.url} target="_blank" rel="noopener noreferrer" className="font-bold underline" style={{ color: "var(--accent)" }}>
+                Version {update.version} is available
+              </a>
+            </>
+          )}
+          {!isDevBuild() && (
+            <>
+              {" · "}
+              <button
+                type="button"
+                onClick={() => setUpdateCheckOn((on) => !on)}
+                aria-pressed={updateCheckOn}
+                className="underline"
+                title="Once a day the app asks GitHub if a newer version exists. Nothing else leaves your device."
+              >
+                Update check: {updateCheckOn ? "on" : "off"}
+              </button>
+            </>
+          )}
+        </p>
       </footer>
 
       <DrinkModal

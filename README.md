@@ -96,6 +96,12 @@ The version typed into the workflow becomes the app's version: it is shown in th
 
 To build locally instead: `npm install`, `npm run build`, `npx cap sync android`, then open the `android/` folder in Android Studio.
 
+### Update check
+
+Installed builds (not a local `0.0.0` build) ask GitHub once a day whether a newer release exists. If one does, a message with a **Download** button appears once, and a link stays in the footer; both open the release page in your browser. It never downloads or installs anything itself. This is the only thing in the app that uses the internet: it sends a single request to `api.github.com` and shares nothing about you. Switch it off any time with **Update check** in the footer (the choice is remembered). Pre-releases are ignored.
+
+---
+
 ## 🧪 Tests
 
 ```bash
@@ -109,6 +115,7 @@ Tests live in [`tests/`](./tests) and run on Vitest, with jsdom and Testing Libr
 - `tests/unit/` — pure logic: serving scaling, search, sorting, name matching, filtering, backup import/export, sharing, the paste-a-recipe parser, recipe text export, the Android back button, and a data check that every built-in recipe is complete and valid
 - `tests/components/` — the add / edit form, the recipe window and the recipe card
 - `tests/app/` — whole-app flows: favorites and filters, delete and undo, backup import/export, adding and editing recipes, the Android back button
+- `tests/app/` also covers the version line and the update check (with GitHub faked)
 - `tests/persistence.test.tsx` — what is saved to and restored from localStorage, damaged saved data, and the theme
 
 The `Tests` GitHub workflow runs the type check and tests on every push to `main`/`dev` and on every pull request.
@@ -128,9 +135,10 @@ src/
     drinks.ts             Built-in recipe database (48 drinks)
   hooks/
     useLocalStorage.ts    Persisted-state hook (validates what it reads)
+    useUpdateCheck.ts     Daily "is there a newer release?" check
   filter.ts               Search / category / strength / tag / favorites filtering + sorting
   scale.ts                Serving-multiplier maths (used by DrinkModal)
-  version.ts              The app version (set by the release workflow) and its footer label
+  version.ts              The app version (set by the release workflow), footer label, release lookup
   globals.d.ts            Type for the build-time __APP_VERSION__ value
   storage.ts              Shape checks for data read back from localStorage
   types.ts                Shared TypeScript types (Drink, Difficulty, …)

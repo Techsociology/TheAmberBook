@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asDrinks, asNotes, asStringList } from "../../src/storage";
+import { asBoolean, asDrinks, asNotes, asStringList, asUpdateState } from "../../src/storage";
 import { makeDrink } from "../helpers";
 
 describe("asDrinks", () => {
@@ -68,5 +68,41 @@ describe("asNotes", () => {
 
   it("drops entries whose value is not text", () => {
     expect(asNotes({ a: "x", b: 5, c: null, d: {} })).toEqual({ value: { a: "x" }, clean: false });
+  });
+});
+
+describe("asBoolean", () => {
+  it.each([true, false])("accepts %j", (raw) => {
+    expect(asBoolean(raw)).toEqual({ value: raw, clean: true });
+  });
+
+  it.each([null, undefined, "true", 1, 0, {}, []])("rejects %j", (raw) => {
+    expect(asBoolean(raw)).toBeNull();
+  });
+});
+
+describe("asUpdateState", () => {
+  it("accepts a saved state", () => {
+    const state = { checkedAt: 1700000000000, latest: "1.2.3", notified: "1.2.3" };
+    expect(asUpdateState(state)).toEqual({ value: state, clean: true });
+  });
+
+  it("accepts a state that has not seen any release yet", () => {
+    const state = { checkedAt: 0, latest: null, notified: "" };
+    expect(asUpdateState(state)?.value).toEqual(state);
+  });
+
+  it.each([
+    ["not an object", "text"],
+    ["null", null],
+    ["a list", []],
+    ["no time", { latest: null, notified: "" }],
+    ["a time that is not a number", { checkedAt: "now", latest: null, notified: "" }],
+    ["an infinite time", { checkedAt: Infinity, latest: null, notified: "" }],
+    ["a latest that is not a version", { checkedAt: 1, latest: "nightly", notified: "" }],
+    ["a latest that is a number", { checkedAt: 1, latest: 5, notified: "" }],
+    ["a notified that is not text", { checkedAt: 1, latest: null, notified: 7 }],
+  ])("rejects %s", (_name, raw) => {
+    expect(asUpdateState(raw)).toBeNull();
   });
 });

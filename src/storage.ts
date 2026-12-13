@@ -1,6 +1,7 @@
 import { toDrink } from "./backup";
 import type { Checked } from "./hooks/useLocalStorage";
 import type { Drink } from "./types";
+import { parseVersion } from "./version";
 
 // Validators for what is read back from localStorage. They only check the structure, never the content:
 // a recipe with a one-letter name or no garnish is as valid as any other.
@@ -33,4 +34,24 @@ export function asNotes(raw: unknown): Checked<Record<string, string>> {
   const entries = Object.entries(raw);
   const kept = entries.filter((e): e is [string, string] => typeof e[1] === "string");
   return { value: Object.fromEntries(kept), clean: kept.length === entries.length };
+}
+
+/** true or false. */
+export function asBoolean(raw: unknown): Checked<boolean> {
+  return typeof raw === "boolean" ? { value: raw, clean: true } : null;
+}
+
+/** What the update check remembers: when it last asked, the newest version it saw and which one it already announced. */
+export interface UpdateState {
+  checkedAt: number;
+  latest: string | null;
+  notified: string;
+}
+
+export function asUpdateState(raw: unknown): Checked<UpdateState> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const { checkedAt, latest, notified } = raw as Record<string, unknown>;
+  if (typeof checkedAt !== "number" || !Number.isFinite(checkedAt) || typeof notified !== "string") return null;
+  if (latest !== null && (typeof latest !== "string" || !parseVersion(latest))) return null;
+  return { value: { checkedAt, latest, notified }, clean: true };
 }

@@ -26,9 +26,10 @@ function usePortableDataIfNeeded() {
 }
 usePortableDataIfNeeded();
 
-// The share menu's Email option opens a mailto: link. It must open in the user's own mail app,
-// never inside this window, and nothing else is allowed to leave the app.
-const ALLOWED_EXTERNAL = /^mailto:/;
+// Two kinds of link may leave the app, and each opens in the user's own programs, never inside this
+// window: the share menu's mailto: link, and the project's GitHub releases page (the "new version" link).
+// Nothing else is allowed.
+const ALLOWED_EXTERNAL = /^(mailto:|https:\/\/github\.com\/Techsociology\/TheAmberBook\/releases)/;
 
 function createWindow() {
   const win = new BrowserWindow({
